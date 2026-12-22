@@ -1,0 +1,278 @@
+/* Darkside website */
+
+body {
+  margin: 0;
+  padding: 12px 0 20px;
+  background: #101632 url("images/bg.png");
+  color: #000;
+  font: 12px/1.45 Verdana, Tahoma, Geneva, sans-serif;
+}
+
+a:link { color: #1f3f8f; }
+a:visited { color: #5a3f8f; }
+a:hover { color: #b03a1e; }
+
+img { border: 0; }
+
+#page {
+  width: 760px;
+  margin: 0 auto;
+  background: #fff;
+  border: 1px solid #050814;
+}
+
+#masthead {
+  display: block;
+  width: 760px;
+  height: 100px;
+}
+
+/* navigation bar */
+
+#nav {
+  margin: 0;
+  padding: 0 6px;
+  height: 22px;
+  background: #26356b url("images/navbar.png") repeat-x;
+  border-top: 1px solid #5a6aa8;
+  border-bottom: 1px solid #0d1430;
+  font: bold 11px Verdana, Tahoma, sans-serif;
+  white-space: nowrap;
+}
+
+#nav a {
+  float: left;
+  display: block;
+  padding: 4px 9px 3px;
+  color: #e6eaf8;
+  text-decoration: none;
+  border-right: 1px solid #3c4c88;
+}
+
+#nav a:hover {
+  background: #3c4f96;
+  color: #fff;
+}
+
+#nav a.here {
+  background: #fff;
+  color: #1a2a5e;
+}
+
+/* columns */
+
+#columns {
+  overflow: hidden;
+  background: #e4e8f1 url("images/sidebar.png") repeat-y;
+}
+
+#sidebar {
+  float: left;
+  width: 178px;
+  padding: 10px 0 10px 10px;
+  font-size: 11px;
+}
+
+#main {
+  float: right;
+  width: 536px;
+  min-height: 420px;
+  padding: 12px 18px 18px 16px;
+  background: #fff;
+  border-left: 1px solid #b9c1d6;
+}
+
+/* sidebar boxes */
+
+.sbox {
+  margin: 0 10px 12px 0;
+  background: #fff;
+  border: 1px solid #8f98b0;
+}
+
+.sbox h3 {
+  margin: 0;
+  padding: 2px 6px;
+  font: bold 11px Verdana, Tahoma, sans-serif;
+  color: #fff;
+  background: #26356b url("images/boxbar.png") repeat-x;
+}
+
+.sbox .in {
+  padding: 5px 6px 6px;
+}
+
+.sbox ul {
+  margin: 0;
+  padding: 0 0 0 14px;
+}
+
+.sbox li {
+  margin: 2px 0;
+}
+
+.dlbox {
+  display: block;
+  margin: 0 10px 12px 0;
+}
+
+.small {
+  font-size: 10px;
+  color: #555b6e;
+}
+
+/* main content */
+
+h1 {
+  margin: 0 0 10px;
+  padding-bottom: 3px;
+  font: bold 18px "Trebuchet MS", Verdana, sans-serif;
+  color: #1a2a5e;
+  border-bottom: 1px solid #b9c1d6;
+}
+
+h2 {
+  margin: 18px 0 6px;
+  font: bold 14px "Trebuchet MS", Verdana, sans-serif;
+  color: #1a2a5e;
+}
+
+h3 {
+  margin: 12px 0 4px;
+  font: bold 12px Verdana, sans-serif;
+  color: #26356b;
+}
+
+p { margin: 0 0 9px; }
+
+ul.plain { padding-left: 18px; margin: 4px 0 10px; }
+ul.plain li { margin: 3px 0; }
+
+.lead {
+  font-size: 13px;
+  color: #222a40;
+}
+
+.shot {
+  float: right;
+  margin: 2px 0 8px 14px;
+  text-align: center;
+  font-size: 10px;
+  color: #555b6e;
+}
+
+.shot img,
+.thumbs img {
+  border: 1px solid #50597a;
+}
+
+.newsitem {
+  margin: 0 0 10px;
+}
+
+.newsdate {
+  font: bold 10px Verdana, sans-serif;
+  color: #7a3a1e;
+  text-transform: uppercase;
+}
+
+.panel {
+  margin: 10px 0 12px;
+  padding: 8px 10px;
+  background: #f1f3f8;
+  border: 1px solid #c3c9d8;
+}
+
+table.data {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 6px 0 12px;
+}
+
+table.data th {
+  text-align: left;
+  padding: 3px 6px;
+  font-size: 11px;
+  color: #fff;
+  background: #34477f;
+}
+
+table.data td {
+  padding: 4px 6px;
+  vertical-align: top;
+  border-bottom: 1px solid #dde1ea;
+}
+
+table.data tr.alt td { background: #f5f6fa; }
+
+.bigdl {
+  display: block;
+  margin: 8px 0 14px;
+  padding: 10px 12px;
+  background: #0d1430 url("images/dlpanel.png") no-repeat right top;
+  border: 1px solid #050814;
+  color: #e6eaf8;
+}
+
+.bigdl a { color: #fff; font-weight: bold; }
+.bigdl .ver { font: bold 16px "Trebuchet MS", Verdana, sans-serif; color: #fff; }
+.bigdl .meta { font-size: 11px; color: #b9c2e2; }
+
+code, pre, .code {
+  font: 11px "Courier New", Courier, monospace;
+}
+
+pre {
+  margin: 4px 0 10px;
+  padding: 6px 8px;
+  background: #f1f3f8;
+  border: 1px solid #c3c9d8;
+  overflow: auto;
+}
+
+textarea.code {
+  width: 98%;
+  height: 34px;
+  margin: 3px 0 0;
+}
+
+.thumbs {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.thumbs td {
+  width: 50%;
+  padding: 6px 6px 12px;
+  text-align: center;
+  vertical-align: top;
+  font-size: 11px;
+}
+
+.btnrow td {
+  padding: 8px 10px 10px 0;
+  vertical-align: top;
+}
+
+.clear { clear: both; }
+
+/* footer */
+
+#footer {
+  clear: both;
+  padding: 8px 12px 10px;
+  text-align: center;
+  font-size: 10px;
+  color: #555b6e;
+  background: #e4e8f1;
+  border-top: 1px solid #b9c1d6;
+}
+
+#footer .buttons {
+  margin-bottom: 6px;
+}
+
+#footer .buttons img {
+  margin: 0 2px;
+  vertical-align: middle;
+}

@@ -1,0 +1,97 @@
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN" "http://www.w3.org/TR/html4/loose.dtd">
+<html lang="en">
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+<title>Release Notes - Darkside</title>
+<meta name="description" content="Darkside: a free internet suite for Windows 98 and Windows Me, in the style of Netscape 7 and the Mozilla Suite.">
+<link rel="stylesheet" type="text/css" href="style.css">
+<link rel="icon" href="favicon.ico">
+<link rel="alternate" type="application/rss+xml" title="Darkside News" href="news.rss">
+</head>
+<body>
+<div id="page">
+<a href="index.html"><img id="masthead" src="images/masthead.png" width="760" height="100" alt="Darkside: internet suite for Windows 98 and Me"></a>
+<div id="nav"><a href="index.html">Home</a><a href="features.html">Features</a><a href="screenshots.html">Screenshots</a><a href="download.html">Download</a><a href="releases.html" class="here">Release Notes</a><a href="support.html">Support</a><a href="buttons.html">Buttons</a><a href="about.html">About</a></div>
+<div id="columns">
+<div id="sidebar">
+<a class="dlbox" href="download.html"><img src="images/download.png" width="168" height="50" alt="Download Darkside 35"></a>
+<div class="sbox"><h3>Latest Release</h3><div class="in">
+<b>Darkside 35.0.0 test build 20</b><br>
+<span class="small">December 22, 2026</span><br>
+<a href="releases.html#test20">What's new</a> &middot; <a href="download.html">Download</a>
+</div></div>
+<div class="sbox"><h3>The Suite</h3><div class="in"><ul>
+<li><a href="features.html#navigator">Navigator</a></li>
+<li><a href="features.html#mail">Mail &amp; Newsgroups</a></li>
+<li><a href="features.html#composer">Composer</a></li>
+<li><a href="features.html#addressbook">Address Book</a></li>
+<li><a href="features.html#irc">IRC Chat</a></li>
+</ul></div></div>
+<div class="sbox"><h3>Get Help</h3><div class="in"><ul>
+<li><a href="support.html#faq">Frequent questions</a></li>
+<li><a href="support.html#issues">Known problems</a></li>
+<li><a href="support.html#report">Report a problem</a></li>
+</ul></div></div>
+<div class="sbox"><h3>Spread the Word</h3><div class="in" style="text-align:center">
+<a href="buttons.html"><img src="buttons/darkside-anim-88x31.gif" width="88" height="31" alt="Darkside"></a><br>
+<a href="buttons.html">Add a button to your site</a>
+</div></div>
+<p class="small" style="margin-right:10px"><img src="images/moon16.png" width="16" height="16" alt="" style="vertical-align:middle"> <a href="news.rss">News feed (RSS)</a></p>
+</div>
+<div id="main">
+
+<h1>Release Notes</h1>
+<p>What changed in each Darkside test build. Downloads for the current build are on the
+<a href="download.html">download page</a>; earlier builds are on
+<a href="https://github.com/MiloComputing/UXP/releases">GitHub</a>.</p>
+
+<h2><a name="test20">Test build 20</a> <span class="small">December 22, 2026</span></h2>
+<h3>Windows 98 Second Edition</h3>
+<ul class="plain">
+<li><b>Darkside now runs on Windows 98 SE.</b> Test build 19 and earlier would not start there: they used five Windows functions that only Windows Me has, and needed DBGHELP.DLL, which Windows 98 doesn't include. Tested in a Windows 98 SE virtual machine: installer, first start, Quick Launch (including starting with Windows), Start menu shortcuts, Mail &amp; Newsgroups, Composer and secure browsing.</li>
+</ul>
+<h3>Changes</h3>
+<ul class="plain">
+<li><b>Smoothed text no longer cuts off the tops of some letters</b> (f, digits, accents).</li>
+</ul>
+
+<h2><a name="test19">Test build 19</a> <span class="small">December 22, 2026</span></h2>
+<h3>New</h3>
+<ul class="plain">
+<li><b>My Sidebar can be customized</b>, as in Mozilla 1.4: check marks in the Tabs menu hide or show tabs, and Customize My Sidebar adds, removes and reorders them. There is a new Address Book tab.</li>
+<li><b>Quick Launch in the installer</b>, and an installer welcome page written for first-time installs.</li>
+<li><b>Help that matches Darkside</b>: Preferences pages describe the real panels, the Preferences window has its Help button again, and there is a new Using IRC Chat page.</li>
+<li><b>Tools &gt; Password Manager &gt; Log Out</b> locks the master password again.</li>
+<li>A <b>Darkside Profile Manager</b> shortcut in the Start menu.</li>
+</ul>
+<h3>Changes</h3>
+<ul class="plain">
+<li>File &gt; Exit with Quick Launch on now ends Darkside.</li>
+<li>The page icon in the location bar shows a grab cursor, and the security text moved to the padlock.</li>
+<li>The grab, zoom and resize cursors work.</li>
+<li>Compact download alerts; grippies in the Download Manager, Manage Bookmarks and History windows.</li>
+<li>Upstream UXP fixes through December 19.</li>
+</ul>
+
+<h2>Known issues</h2>
+<ul class="plain">
+<li>The Spelling page's language list is empty.</li>
+<li>There is no Tools &gt; Switch Profile; exit Darkside and use the Profile Manager shortcut.</li>
+<li>Heavy sites are slow on hardware of the 9x era.</li>
+</ul>
+<p>More on the <a href="support.html#issues">support page</a>.</p>
+
+</div>
+</div>
+<div id="footer">
+<div class="buttons">
+<a href="buttons.html"><img src="buttons/darkside-best-88x31.gif" width="88" height="31" alt="Best viewed with Darkside"></a>
+<a href="download.html"><img src="buttons/darkside-88x31.gif" width="88" height="31" alt="Darkside: get it free"></a>
+<a href="download.html"><img src="buttons/darkside-win9x-88x31.gif" width="88" height="31" alt="Darkside for Windows 98 and Me"></a>
+</div>
+&copy; 2026 Milo Software. Darkside is free software under the Mozilla Public License 2.0 and other free licenses (<a href="about.html#credits">credits</a>).<br>
+Darkside is an independent project, not affiliated with Netscape, Mozilla, Moonchild Productions or Microsoft.
+</div>
+</div>
+</body>
+</html>

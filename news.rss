@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<rss version="2.0">
+<channel>
+  <title>Darkside News</title>
+  <link>https://milocomputing.github.io/darkside/</link>
+  <description>News about Darkside, the internet suite for Windows 98 and Me.</description>
+  <language>en-us</language>
+  <item>
+    <title>Test build 20: Darkside runs on Windows 98 SE</title>
+    <link>https://milocomputing.github.io/darkside/releases.html#test20</link>
+    <guid isPermaLink="false">darkside-news-3</guid>
+    <pubDate>Tue, 22 Dec 2026 22:00:00 +0000</pubDate>
+    <description>Earlier builds would not start on Windows 98 Second Edition. Test build 20 fixes that, and was tested on 98 SE from installation through Quick Launch, mail and secure browsing. Smoothed text also no longer clips the tops of letters.</description>
+  </item>
+  <item>
+    <title>Test build 19: a customizable My Sidebar</title>
+    <link>https://milocomputing.github.io/darkside/releases.html#test19</link>
+    <guid isPermaLink="false">darkside-news-2</guid>
+    <pubDate>Tue, 22 Dec 2026 21:00:00 +0000</pubDate>
+    <description>My Sidebar now has a Customize dialog as in Mozilla 1.4, with a new Address Book tab. The installer offers Quick Launch, and the built-in Help was rewritten to match Darkside.</description>
+  </item>
+  <item>
+    <title>Test builds 15 to 18</title>
+    <link>https://github.com/MiloComputing/UXP/releases</link>
+    <guid isPermaLink="false">darkside-news-1</guid>
+    <pubDate>Fri, 18 Dec 2026 20:00:00 +0000</pubDate>
+    <description>A Netscape 7 style Download Manager, a splash screen, the padlock in the status bar, fixes for text input after standby, and RSS feeds in Mail &amp; Newsgroups.</description>
+  </item>
+</channel>
+</rss>
