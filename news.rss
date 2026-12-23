@@ -6,24 +6,31 @@
   <description>News about Darkside, the internet suite for Windows 98 and Me.</description>
   <language>en-us</language>
   <item>
+    <title>Darkside 35.0.0 is here</title>
+    <link>https://milocomputing.github.io/darkside/releases.html#r35</link>
+    <guid isPermaLink="false">darkside-news-4</guid>
+    <pubDate>Tue, 22 Dec 2026 22:00:00 +0000</pubDate>
+    <description>After twenty test builds, the first full release of Darkside is ready for Windows 98 SE and Windows Me. New in this release: a Start Page with search, weather, stocks and news; News, Weather and Stocks tabs in My Sidebar; Tools &gt; Switch Profile; an English spelling dictionary; Mail &amp; Newsgroups help rewritten for Darkside; and bookmarks for the lighter web.</description>
+  </item>
+  <item>
     <title>Test build 20: Darkside runs on Windows 98 SE</title>
     <link>https://milocomputing.github.io/darkside/releases.html#test20</link>
     <guid isPermaLink="false">darkside-news-3</guid>
-    <pubDate>Tue, 22 Dec 2026 22:00:00 +0000</pubDate>
+    <pubDate>Tue, 22 Dec 2026 21:00:00 +0000</pubDate>
     <description>Earlier builds would not start on Windows 98 Second Edition. Test build 20 fixes that, and was tested on 98 SE from installation through Quick Launch, mail and secure browsing. Smoothed text also no longer clips the tops of letters.</description>
   </item>
   <item>
     <title>Test build 19: a customizable My Sidebar</title>
     <link>https://milocomputing.github.io/darkside/releases.html#test19</link>
     <guid isPermaLink="false">darkside-news-2</guid>
-    <pubDate>Tue, 22 Dec 2026 21:00:00 +0000</pubDate>
+    <pubDate>Tue, 22 Dec 2026 20:00:00 +0000</pubDate>
     <description>My Sidebar now has a Customize dialog as in Mozilla 1.4, with a new Address Book tab. The installer offers Quick Launch, and the built-in Help was rewritten to match Darkside.</description>
   </item>
   <item>
     <title>Test builds 15 to 18</title>
     <link>https://github.com/MiloComputing/UXP/releases</link>
     <guid isPermaLink="false">darkside-news-1</guid>
-    <pubDate>Fri, 18 Dec 2026 20:00:00 +0000</pubDate>
+    <pubDate>Fri, 18 Dec 2026 19:00:00 +0000</pubDate>
     <description>A Netscape 7 style Download Manager, a splash screen, the padlock in the status bar, fixes for text input after standby, and RSS feeds in Mail &amp; Newsgroups.</description>
   </item>
 </channel>
