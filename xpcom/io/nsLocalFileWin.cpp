@@ -177,10 +177,10 @@ private:
       return NS_ERROR_FILE_INVALID_PATH;
     }
 
-    // Windows 9x has no ILCreateFromPathW, and Windows 98 no
-    // SHOpenFolderAndSelectItems: ask Explorer to open the folder, or the
+    // Windows 9x and NT 4 have no ILCreateFromPathW, and Windows 98 and NT 4
+    // no SHOpenFolderAndSelectItems: ask Explorer to open the folder, or the
     // file's folder with the file selected.
-    if (::GetVersion() & 0x80000000) {
+    if (LOBYTE(::GetVersion()) < 5) {
       nsAutoString params;
       if (!(attributes & FILE_ATTRIBUTE_DIRECTORY)) {
         params.AssignLiteral(u"/select,");

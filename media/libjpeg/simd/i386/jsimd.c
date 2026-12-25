@@ -21,6 +21,7 @@
 #include "../../jdct.h"
 #include "../../jsimddct.h"
 #include "../jsimd.h"
+#include "mozilla/OSSavesSSE.h"
 
 /*
  * In the PIC cases, we have no guarantee that constants will keep
@@ -48,6 +49,8 @@ init_simd(void)
     return;
 
   simd_support = jpeg_simd_cpu_support();
+  if (!MozOSSavesSSE())
+    simd_support &= JSIMD_MMX | JSIMD_3DNOW;
 
 #ifndef NO_GETENV
   /* Force different settings through environment variables */

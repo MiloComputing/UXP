@@ -26,6 +26,18 @@ static int cmp_ok(DWORD have, DWORD want, BYTE cond)
     return 0;
 }
 
+/* Service pack number: "Service Pack 6" on NT; 9x has only a letter, so 0. */
+static DWORD sp_of(const OSVERSIONINFOA *v)
+{
+    const char *s = v->szCSDVersion;
+    DWORD n = 0;
+    if (v->dwPlatformId != VER_PLATFORM_WIN32_NT)
+        return 0;
+    while (*s && (*s < '0' || *s > '9')) s++;
+    while (*s >= '0' && *s <= '9') n = n * 10 + (*s++ - '0');
+    return n;
+}
+
 static BYTE cond_of(ULONGLONG mask, DWORD bit)
 {
     int i;
@@ -47,8 +59,9 @@ static BOOL verify(DWORD wantMaj, DWORD wantMin, WORD wantSPMaj, WORD wantSPMin,
     if (!GetVersionExA(&v))
         return FALSE;
     if (type & (VER_MAJORVERSION | VER_MINORVERSION | VER_SERVICEPACKMAJOR | VER_SERVICEPACKMINOR)) {
-        /* 9x has no service pack numbers: treat as 0. */
         have = (v.dwMajorVersion << 24) | (v.dwMinorVersion << 16);
+        if (type & (VER_SERVICEPACKMAJOR | VER_SERVICEPACKMINOR))
+            have |= sp_of(&v) << 8;
         want = 0;
         c = 0;
         if (type & VER_MAJORVERSION) { want |= wantMaj << 24; c = cond_of(mask, VER_MAJORVERSION); }

@@ -2,9 +2,14 @@
 # Build the w9xcompat import libraries into out.new/lib.
 set -e
 cd "$(dirname "$0")"
-P=i686-w64-mingw32-
-SYS=/usr/i686-w64-mingw32/lib
-CFLAGS="-O2 -march=pentium -Isrc -Wall -Wno-unused-function -fno-asynchronous-unwind-tables"
+# Another toolchain: set W9X_PREFIX (up to and including the last dash) and
+# W9X_SYSLIB (its import library directory).
+export W9X_PREFIX=${W9X_PREFIX:-i686-w64-mingw32-}
+export W9X_SYSLIB=${W9X_SYSLIB:-/usr/i686-w64-mingw32/lib}
+P=$W9X_PREFIX
+SYS=$W9X_SYSLIB
+# The sources use newer constants; some toolchains default to NT 4 headers.
+CFLAGS="-O2 -march=pentium -D_WIN32_WINNT=0x0A00 -DWINVER=0x0A00 -Isrc -Wall -Wno-unused-function -fno-asynchronous-unwind-tables"
 # Build into out.new and swap at the end, so links running meanwhile never
 # see a half-built library.
 rm -rf out.new; mkdir -p out.new/fb out.new/lib

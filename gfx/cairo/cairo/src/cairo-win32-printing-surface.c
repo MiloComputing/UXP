@@ -1606,7 +1606,9 @@ _cairo_win32_printing_surface_show_glyphs (void                 *abstract_surfac
          * ensure the font is not substituted.
          */
 #if CAIRO_HAS_WIN32_FONT
-        if (cairo_scaled_font_get_type (scaled_font) == CAIRO_FONT_TYPE_WIN32) {
+        if (cairo_scaled_font_get_type (scaled_font) == CAIRO_FONT_TYPE_WIN32 &&
+            (_cairo_win32_scaled_font_is_bitmap (scaled_font) ||
+             ! _cairo_win32_scaled_font_uses_outlines (scaled_font))) {
             if (_cairo_win32_scaled_font_is_bitmap (scaled_font))
                 return CAIRO_INT_STATUS_UNSUPPORTED;
             else
@@ -1671,6 +1673,7 @@ _cairo_win32_printing_surface_show_glyphs (void                 *abstract_surfac
 
 #if CAIRO_HAS_WIN32_FONT
     if (cairo_scaled_font_get_type (scaled_font) == CAIRO_FONT_TYPE_WIN32 &&
+        ! _cairo_win32_scaled_font_uses_outlines (scaled_font) &&
         source->type == CAIRO_PATTERN_TYPE_SOLID)
     {
         status = _cairo_win32_printing_surface_emit_win32_glyphs (surface,

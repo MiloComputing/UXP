@@ -716,7 +716,13 @@ SkScalerContext_GDI::SkScalerContext_GDI(SkTypeface* rawTypeface,
         fMat22.eM21 = float2FIXED(-xform.eM21);
         fMat22.eM22 = float2FIXED(xform.eM22);
 
-        if (needToRenderWithSkia(fRec)) {
+        // Darkside: GDI on Windows 9x can only scale text, not turn, slant or
+        // mirror it, so draw such glyphs from their outlines.
+        const bool gdiCantTransform = (GetVersion() & 0x80000000) &&
+            (sA.get(SkMatrix::kMSkewX) != 0 || sA.get(SkMatrix::kMSkewY) != 0 ||
+             sA.get(SkMatrix::kMScaleX) < 0 || sA.get(SkMatrix::kMScaleY) < 0);
+
+        if (needToRenderWithSkia(fRec) || gdiCantTransform) {
             this->forceGenerateImageFromPath();
         }
 

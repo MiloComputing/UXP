@@ -2,16 +2,19 @@
 #include "w9xcompat.h"
 /* Included once per DLL library so each library is self-contained. */
 
-static int g_is9x = -1;
+static int g_ostier = -1;
 static HMODULE g_unicows;
 static int g_unicows_tried;
 static int g_log = -1;
 
-static int w9x_is9x(void)
+/* 0 = Windows 9x, otherwise the NT major version (3, 4, 5, ...) */
+static int w9x_ostier(void)
 {
-    if (g_is9x < 0)
-        g_is9x = (GetVersion() & 0x80000000) != 0;
-    return g_is9x;
+    if (g_ostier < 0) {
+        DWORD v = GetVersion();
+        g_ostier = (v & 0x80000000) ? 0 : (int)(v & 0xff);
+    }
+    return g_ostier;
 }
 
 static FARPROC w9x_real(const char *dll, const char *name)
@@ -89,9 +92,9 @@ static void w9x_log(const char *what, const char *name)
 }
 
 
-/* ---- crash log (Win9x only) ----
+/* ---- crash log (Win9x, NT 3.x and NT 4.0) ----
    Win9x's crash dialog shows only EIP. On an unhandled exception, write
-   w9xcrash.txt in the current directory with the faulting module/offset and
+   C:\w9xcrash.txt with the faulting module/offset and
    every stack value that points into a loaded module, for symbolizing. */
 typedef HANDLE (WINAPI *W9X_CF)(LPCSTR, DWORD, DWORD, LPSECURITY_ATTRIBUTES, DWORD, DWORD, HANDLE);
 typedef BOOL (WINAPI *W9X_WF)(HANDLE, LPCVOID, DWORD, LPDWORD, LPOVERLAPPED);
@@ -238,7 +241,7 @@ static LONG WINAPI w9x_crash_filter(EXCEPTION_POINTERS *ep)
 }
 
 
-/* ---- sampler (Win9x, W9XCOMPAT_SAMPLE=1): every 20 s, append the main
+/* ---- sampler (same systems as the crash log, W9XCOMPAT_SAMPLE=1): every 20 s, append the main
    thread's EIP and the module addresses on its stack to C:\w9xsample.txt.
    For finding where a hung or slow process is. ---- */
 static HANDLE g_main_thread;
@@ -297,7 +300,7 @@ static void w9x_start_sampler(void)
 
 /* W9XCOMPAT_STDIO=<file>: send msvcrt's stdout and stderr to a file, so
    Mozilla's printf_stderr / MOZ_LOG / dump() output is visible from a GUI
-   process on 9x. Done through GetProcAddress (this may be a kernel32-only
+   process. Done through GetProcAddress (this may be a kernel32-only
    library). */
 static void w9x_redirect_stdio(void)
 {
@@ -367,23 +370,43 @@ static void w9x_install_crash_log(void)
     w9x_start_sampler();
 }
 
+/* unicows.dll calls the A version of a function. Windows 95 lacks some of those,
+   and then the W version only fails; our fallback is better. */
+static int w9x_ansi_missing(const struct w9x_api *a)
+{
+    char b[64];
+    int n;
+    if (HIBYTE(LOWORD(GetVersion())) >= 10)
+        return 0;
+    for (n = 0; a->name[n] && n < 63; n++) b[n] = a->name[n];
+    if (!n || b[n - 1] != 'W')
+        return 0;
+    b[n - 1] = 'A';
+    b[n] = 0;
+    return !w9x_real(a->dll, b);
+}
+
 static void *w9x_resolve_one(const struct w9x_api *a)
 {
     void *p = 0;
     const char *how = "real";
-    int nine = w9x_is9x();
+    int tier = w9x_ostier(), nine = tier == 0;
     static int crash_init;
-    if (nine && !crash_init) {
+    if (tier < 5 && !crash_init) {
         crash_init = 1;
         w9x_install_crash_log();
     }
 
     if (nine && a->mode == 'u') {
-        p = (void *)from_unicows(a->name);
+        if (!a->fallback || !w9x_ansi_missing(a))
+            p = (void *)from_unicows(a->name);
         how = "unicows";
         if (!p && a->fallback) { p = a->fallback; how = "fallback"; }
     } else if (nine && a->mode == 'F') {
         if (a->fallback) { p = a->fallback; how = "fallback"; }
+    } else if (!nine && tier <= a->nt_max) {
+        p = a->fallback;            /* gen.py makes sure there is one */
+        how = "fallback";
     } else {
         p = (void *)w9x_real(a->dll, a->name);
         if (!p && a->fallback) { p = a->fallback; how = "fallback"; }
@@ -392,7 +415,7 @@ static void *w9x_resolve_one(const struct w9x_api *a)
         p = a->fail;
         how = "STUB";
     }
-    if (nine && how[0] != 'r')
+    if (tier < 5 && how[0] != 'r')
         w9x_log(how, a->name);
     *a->slot = p;
     return p;

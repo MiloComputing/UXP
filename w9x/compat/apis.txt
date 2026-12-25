@@ -1,6 +1,7 @@
 # dll      api                         mode
 # u = on 9x use unicows.dll (then our fallback); f = our fallback only if the export is missing
 # F = always our fallback on 9x (export exists but is a stub); s = failing stub if missing
+# a digit after the mode: also our fallback on NT up to that major version, even if the export exists
 kernel32   GetTickCount64              f
 kernel32   GetFileSizeEx               f
 kernel32   SetFilePointerEx            f
@@ -17,8 +18,8 @@ user32     MessageBoxW                 u
 kernel32   EncodePointer               f
 kernel32   DecodePointer               f
 kernel32   VerSetConditionMask         f
-kernel32   VerifyVersionInfoA          f
-kernel32   VerifyVersionInfoW          f
+kernel32   VerifyVersionInfoA          f4
+kernel32   VerifyVersionInfoW          f4
 kernel32   RegisterWaitForSingleObject f
 kernel32   UnregisterWaitEx            f
 kernel32   UnregisterWait              f
@@ -57,7 +58,7 @@ uxtheme    IsAppThemed                 s
 uxtheme    IsThemeBackgroundPartiallyTransparent s
 uxtheme    OpenThemeData               s
 # Unicode APIs that are stubs on 9x: route through unicows.dll
-advapi32   CryptAcquireContextW        F
+advapi32   CryptAcquireContextW        F4
 advapi32   RegCreateKeyExW             u
 advapi32   RegDeleteKeyW               u
 advapi32   RegDeleteValueW             u
@@ -115,14 +116,14 @@ shell32    SHBrowseForFolderW          u
 shell32    SHCreateDirectoryExW        u
 shell32    SHFileOperationW            u
 shell32    SHGetPathFromIDListW        u
-shell32    ShellExecuteExW             u
+shell32    ShellExecuteExW             u3
 shell32    ShellExecuteW               u
 user32     CallWindowProcW             u
 user32     CreateWindowExW             u
 user32     DefWindowProcW              u
 user32     DialogBoxParamW             u
 user32     DispatchMessageW            u
-user32     EnumDisplayDevicesW         u
+user32     EnumDisplayDevicesW         u3
 user32     FindWindowExW               u
 user32     FindWindowW                 u
 user32     GetClassInfoW               u
@@ -248,7 +249,7 @@ winspool   DocumentPropertiesW         u
 winspool   OpenPrinterW                u
 kernel32   InitializeCriticalSectionAndSpinCount F
 # exist on 9x but behave differently from NT
-kernel32   CreateThread                F
+kernel32   CreateThread                F3
 kernel32   CreateFileA                 F
 kernel32   CreateFileW                 F
 kernel32   ReadFile                    F
@@ -265,9 +266,9 @@ msvcrt     _wopen                      F
 msvcrt     _wsopen                     F
 msvcrt     _wstat                      F
 gdi32      CreateFontIndirectW         F
-gdi32      EnumFontFamiliesExW         u
+gdi32      EnumFontFamiliesExW         u3
 gdi32      GetCharABCWidthsW           u
-gdi32      GetGlyphOutlineW            F
+gdi32      GetGlyphOutlineW            F4
 gdi32      GetOutlineTextMetricsW      u
 gdi32      GetTextFaceW                u
 gdi32      GetTextMetricsW             u
@@ -289,13 +290,13 @@ gdi32      GetWorldTransform           F
 gdi32      ModifyWorldTransform        F
 kernel32   LockFileEx                  F
 kernel32   UnlockFileEx                F
-gdi32      ExtTextOutW                 F
+gdi32      ExtTextOutW                 F4
 kernel32   LoadLibraryA                F
 kernel32   LoadLibraryExA              F
 kernel32   CreateIoCompletionPort      F
 kernel32   GetQueuedCompletionStatus   F
 kernel32   PostQueuedCompletionStatus  F
-msvcrt     _beginthreadex              F
+msvcrt     _beginthreadex              F3
 # small-block allocator in mozglue (mozglue/build/W9xAlloc.c)
 msvcrt     malloc                      F
 msvcrt     free                        F
@@ -323,3 +324,98 @@ kernel32   GetUserGeoID                s:-1
 msvcrt     _fstat64                    f
 shell32    SHOpenFolderAndSelectItems  s:0x80004001
 shlwapi    PathUnExpandEnvStringsW     s
+# --- Windows NT 4.0 lacks these; 98 SE and Me have them all ---
+user32     MonitorFromPoint            f
+user32     MonitorFromRect             f
+user32     MonitorFromWindow           f
+user32     EnumDisplayMonitors         f
+user32     AnimateWindow               f
+user32     FlashWindowEx               f
+user32     InSendMessageEx             f
+# only the profiler uses these: "no snapshot" (INVALID_HANDLE_VALUE)
+kernel32   CreateToolhelp32Snapshot    s:-1
+kernel32   Module32First               s
+kernel32   Module32Next                s
+kernel32   Thread32First               s
+kernel32   Thread32Next                s
+kernel32   GetLongPathNameA            f
+kernel32   SetThreadExecutionState     s
+gdi32      SetLayout                   s:-1
+imm32      ImmAssociateContextEx       f
+# not part of a plain NT 4.0 (no IE 4): shlwapi, msimg32, usp10, wininet.
+# EVERY function used from these four must be listed, or the program won't load.
+shlwapi    PathAppendW                 f
+shlwapi    PathCanonicalizeW           f
+shlwapi    PathFindFileNameW           f
+shlwapi    PathGetDriveNumberW         f
+shlwapi    PathIsRelativeW             f
+shlwapi    PathRemoveFileSpecW         f
+shlwapi    PathSearchAndQualifyW       f
+shlwapi    PathStripPathW              f
+shlwapi    SHDeleteKeyW                f
+shlwapi    SHStrDupW                   f
+# only called on Windows 8 and later
+shlwapi    AssocQueryStringW           s:0x80004005
+msimg32    GradientFill                f
+usp10      ScriptBreak                 s:0x80004001
+usp10      ScriptGetCMap               f
+usp10      ScriptItemize               s:0x80004001
+usp10      ScriptShape                 s:0x80004001
+# failing means "no system proxy settings"
+wininet    InternetGetConnectedStateExW s
+wininet    InternetQueryOptionW        s
+# --- Windows 95 (OSR 2) and NT 3.51 lack these; 98 SE, Me and NT 4.0 have them ---
+kernel32   CancelIo                    s
+kernel32   GetFileAttributesExA        f
+kernel32   IsDebuggerPresent           s
+kernel32   QueueUserAPC                s
+kernel32   SetCriticalSectionSpinCount s
+kernel32   SetProcessAffinityMask      s
+kernel32   SetThreadIdealProcessor     s:-1
+kernel32   SignalObjectAndWait         f
+kernel32   SwitchToThread              f
+kernel32   VirtualAllocEx              f
+kernel32   VirtualFreeEx               f
+user32     EnumDisplayDevicesA         f3
+user32     GetAncestor                 f
+user32     GetGUIThreadInfo            f
+user32     MsgWaitForMultipleObjectsEx f
+user32     SendInput                   s
+user32     SetWinEventHook             s
+user32     ToUnicodeEx                 f
+user32     TrackMouseEvent             f
+ole32      CoInitializeEx              f
+ole32      CoInitializeSecurity        s
+ole32      PropVariantClear            f
+# also missing before OSR 2
+kernel32   GetDiskFreeSpaceExA         F
+comctl32   InitCommonControlsEx        f
+advapi32   CryptAcquireContextA        F4
+advapi32   CryptGenRandom              F4
+advapi32   CryptReleaseContext         F4
+# DLLs that are not part of them. EVERY function used from these must be
+# listed, or the program won't load. 50 = ERROR_NOT_SUPPORTED.
+crypt32    CertCloseStore              s
+crypt32    CertFindCertificateInStore  s
+crypt32    CertFreeCertificateChain    s
+crypt32    CertGetCertificateChain     s
+crypt32    CertOpenStore               s
+crypt32    CertOpenSystemStoreW        s
+iphlpapi   GetAdaptersInfo             s:50
+iphlpapi   GetIpAddrTable              s:50
+iphlpapi   GetIpForwardTable           s:50
+iphlpapi   GetIpNetTable               s:50
+iphlpapi   NotifyAddrChange            s:50
+setupapi   SetupDiDestroyDeviceInfoList s
+setupapi   SetupDiEnumDeviceInfo       s
+setupapi   SetupDiGetClassDevsW        s:-1
+setupapi   SetupDiGetDeviceRegistryPropertyW s
+ws2_32     WSAIoctl                    s:-1
+# no CP_UTF8 there. F3: our versions on 9x and NT 3.x; they pass on what works
+kernel32   MultiByteToWideChar         F3
+kernel32   WideCharToMultiByte         F3
+# exported by NT 3.51, but only as "not implemented"
+gdi32      TranslateCharsetInfo        f3
+gdi32      GetTextCharset              f3
+user32     GetKeyboardLayout           f3
+user32     GetKeyboardLayoutList       f3

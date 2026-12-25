@@ -7,6 +7,8 @@ link=1
 for a in "$@"; do case "$a" in -c|-E|-S|-M|-MM) link=0;; esac; done
 extra=()
 [ $link = 1 ] && [ -z "$W9X_NOCOMPAT" ] && extra=(-L/home/claude/src/w9x/out/lib)
+# DLLs: our entry point, see compat/src/fb/kernel32/dllentry.c
+case " $* " in *" -shared "*) [ $link = 1 ] && [ -z "$W9X_NOCOMPAT" ] && extra+=(-Wl,-e,_w9x_DllEntry@12);; esac
 # msvcrt printf has no %zu etc.; do not let format warnings fail the build
 extra+=(-Wno-error=format -Wno-error=format-extra-args)
 # GCC's identical-code folding merges functions with different calling

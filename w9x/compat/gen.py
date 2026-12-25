@@ -4,7 +4,10 @@
 For every API listed in apis.txt, the real import-library member is replaced by
 a lazily-bound thunk. On first call the thunk resolves the API:
 
-  - on Windows NT: the real export (or the fallback if the export is missing)
+  - on Windows NT: the real export (or the fallback if the export is missing);
+    a digit after the mode (e.g. f4) means our fallback is also used on NT up
+    to that major version even though the export exists: 3 = NT 3.x, 4 = NT 3.x
+    and NT 4.0. For exports that are stubs or incompatible there.
   - on Windows 9x:
       mode u  -> the same-named export in unicows.dll (Microsoft Layer for
                  Unicode), else the fallback, else a failing stub
@@ -17,11 +20,15 @@ Output: lib/lib<dll>.a for each DLL touched (original members minus the
 overridden ones, plus our thunks), to be found first via -L.
 
   gen.py apis.txt outdir
+
+W9X_PREFIX and W9X_SYSLIB in the environment select another toolchain.
+APIs that a toolchain links in statically instead of importing (mingw-build's
+old-Windows msvcrt does this for a few) need no thunk and are skipped.
 """
 import os, re, subprocess, sys, shutil, collections
 
-PREFIX = 'i686-w64-mingw32-'
-SYSLIB = '/usr/i686-w64-mingw32/lib'
+PREFIX = os.environ.get('W9X_PREFIX', 'i686-w64-mingw32-')
+SYSLIB = os.environ.get('W9X_SYSLIB', '/usr/i686-w64-mingw32/lib')
 
 
 def run(*a, **kw):
@@ -77,6 +84,14 @@ def lib_members(dll):
     return lib, res
 
 
+def static_members(lib):
+    """names the library defines as code rather than imports (it may still
+    import the same export under another symbol, as with wcstok_s)"""
+    out = run(PREFIX + 'nm', '--defined-only', lib)
+    imps = set(re.findall(r' I __imp__(\w+)', out))
+    return set(re.findall(r' T _(\w+)', out)) - imps
+
+
 def emit(dll, lst, gen, have):
     tag = re.sub(r'\W', '_', dll)
     d = os.path.join(gen, dll)
@@ -129,11 +144,14 @@ def emit(dll, lst, gen, have):
         c.append('extern char w9x_fail_%s_%d[];' % (tag, i))
         c.append('extern void *slot_%d __asm__("__imp__%s");' % (i, dec))
         fb = '0'
-        if mode in 'fFu' and ('w9x_' + dec) in have:
+        if mode[0] in 'fFu' and ('w9x_' + dec) in have:
             c.append('extern char fb_%d[] __asm__("_w9x_%s");' % (i, dec))
             fb = 'fb_%d' % i
-        rows.append('  { "%s", "%s", \'%s\', &slot_%d, %s, w9x_fail_%s_%d },' % (
-            dll + ('.drv' if dll == 'winspool' else '.dll'), n, mode, i, fb, tag, i))
+        nt_max = int(mode[1:] or 0)
+        if nt_max and fb == '0':
+            sys.exit('%s!%s: mode %s needs a fallback' % (dll, n, mode))
+        rows.append('  { "%s", "%s", \'%s\', %d, &slot_%d, %s, w9x_fail_%s_%d },' % (
+            dll + ('.drv' if dll == 'winspool' else '.dll'), n, mode[0], nt_max, i, fb, tag, i))
     c += ['', 'static const struct w9x_api apis[] = {'] + rows + ['};', '',
           'void *w9x_resolve_%s(int i) { return w9x_resolve_one(&apis[i]); }' % tag]
     open(os.path.join(d, 'table.c'), 'w').write('\n'.join(c) + '\n')
@@ -161,8 +179,12 @@ def main():
     info = {}
     for dll, name, mode in entries:
         if dll not in info:
-            info[dll] = lib_members(dll)
-        lib, mem = info[dll]
+            lib, mem = lib_members(dll)
+            info[dll] = lib, mem, static_members(lib)
+        lib, mem, static = info[dll]
+        if name in static:
+            print('%s!%s: static in this toolchain, skipped' % (dll, name))
+            continue
         if name not in mem:
             sys.exit('%s!%s is not in %s' % (dll, name, lib))
         members = mem[name]

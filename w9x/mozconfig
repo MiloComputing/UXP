@@ -16,8 +16,10 @@ ac_add_options --disable-maintenance-service
 ac_add_options --disable-webrtc
 ac_add_options --disable-jemalloc
 ac_add_options --disable-precompiled-startupcache
-export CC="/home/claude/src/tc/mgw-gcc -march=pentium3 -mfpmath=387"
-export CXX="/home/claude/src/tc/mgw-g++ -march=pentium3 -mfpmath=387"
+# Not pentium3: NT 4 does not enable SSE, so SSE code from the compiler would
+# crash there. Code that uses SSE checks for it at run time.
+export CC="/home/claude/src/tc/mgw-gcc -march=pentium2 -mfpmath=387"
+export CXX="/home/claude/src/tc/mgw-g++ -march=pentium2 -mfpmath=387"
 export HOST_CC=gcc
 export HOST_CXX=g++
 ac_add_options --disable-accessibility

@@ -1003,6 +1003,9 @@ GetShellFolderPath(int folder, nsAString& _retval)
     // sure to null terminate.
     buf[bufLength - 1] = L'\0';
     _retval.SetLength(wcslen(buf));
+  } else if (SHGetSpecialFolderPathW(nullptr, buf, folder, false)) {
+    // Windows 95 and NT 3.51 don't know APPDATA; w9xcompat picks a folder.
+    _retval.SetLength(wcslen(buf));
   } else {
     _retval.SetLength(0);
     rv = NS_ERROR_NOT_AVAILABLE;

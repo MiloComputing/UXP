@@ -7,6 +7,7 @@
 
 #include "SkCpu.h"
 #include "SkOnce.h"
+#include "mozilla/OSSavesSSE.h"
 
 #if defined(SK_CPU_X86)
     #if defined(SK_BUILD_FOR_WIN32) && !defined(__GNUC__)  // MinGW: use the GCC path
@@ -34,6 +35,10 @@
     static uint32_t read_cpu_features() {
         uint32_t features = 0;
         uint32_t abcd[4] = {0,0,0,0};
+
+        if (!MozOSSavesSSE()) {
+            return 0;
+        }
 
         // You might want to refer to http://www.sandpile.org/x86/cpuid.htm
 

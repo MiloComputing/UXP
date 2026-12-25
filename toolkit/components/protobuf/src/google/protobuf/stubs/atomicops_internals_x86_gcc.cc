@@ -32,6 +32,7 @@
 // atomicops module on x86.
 
 #include <cstring>
+#include "mozilla/OSSavesSSE.h"
 
 #include <google/protobuf/stubs/atomicops.h>
 
@@ -113,7 +114,7 @@ void AtomicOps_Internalx86CPUFeaturesInit() {
   }
 
   // edx bit 26 is SSE2 which we use to tell use whether we can use mfence
-  AtomicOps_Internalx86CPUFeatures.has_sse2 = ((edx >> 26) & 1);
+  AtomicOps_Internalx86CPUFeatures.has_sse2 = ((edx >> 26) & 1) && MozOSSavesSSE();
 }
 
 class AtomicOpsx86Initializer {

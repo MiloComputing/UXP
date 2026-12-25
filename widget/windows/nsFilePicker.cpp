@@ -702,14 +702,24 @@ nsFilePicker::ShowXPFilePicker(const nsString& aInitialDir)
 {
   OPENFILENAMEW ofn = {0};
   ofn.lStructSize = sizeof(ofn);
+  // Darkside: NT 4 refuses the size with the fields Windows 2000 added
+  // (CDERR_STRUCTSIZE), and no dialog appears.
+  DWORD version = ::GetVersion();
+  if (!(version & 0x80000000) && LOBYTE(version) < 5) {
+    ofn.lStructSize = OPENFILENAME_SIZE_VERSION_400W;
+  }
+  // NT 3.51 has its own rules, see below.
+  bool isNT3 = !(version & 0x80000000) && LOBYTE(version) < 4;
   nsString filterBuffer = mFilterList;
+  // NT 3.51 writes to the initial directory's string, so it gets a copy.
+  nsString initialDir(aInitialDir.get());
                                 
   auto fileBuffer = MakeUnique<wchar_t[]>(FILE_BUFFER_SIZE);
   wcsncpy(fileBuffer.get(),  mDefaultFilePath.get(), FILE_BUFFER_SIZE);
   fileBuffer[FILE_BUFFER_SIZE-1] = '\0'; // null terminate in case copy truncated
 
   if (!aInitialDir.IsEmpty()) {
-    ofn.lpstrInitialDir = aInitialDir.get();
+    ofn.lpstrInitialDir = initialDir.get();
   }
 
   AutoDestroyTmpWindow adtw((HWND) (mParentWidget.get() ?
@@ -730,7 +740,9 @@ nsFilePicker::ShowXPFilePicker(const nsString& aInitialDir)
   // a hook procedure.  The hook procedure fixes a problem on XP dialogs for
   // file picker visibility.  Vista and up automatically ensures the file 
   // picker is always visible.
-  if (!IsVistaOrLater()) {
+  // Darkside: NT 3.51 fails with CDERR_INITIALIZATION when an Explorer-style
+  // dialog has a hook, so it goes without one.
+  if (!IsVistaOrLater() && !isNT3) {
     ofn.lpfnHook = FilePickerHook;
     ofn.Flags |= OFN_ENABLEHOOK;
   }
@@ -845,6 +857,15 @@ nsFilePicker::ShowXPFilePicker(const nsString& aInitialDir)
   // separated, with an extra '\0' character after the last file name. This
   // format enables the Explorer-style dialog boxes to return long file names
   // that include spaces. 
+  // Darkside: NT 3.51 separates them with spaces all the same, and gives the
+  // short names of files that have spaces in theirs.
+  if (isNT3 && ofn.nFileOffset && fileBuffer[ofn.nFileOffset - 1] == ' ') {
+    for (size_t i = ofn.nFileOffset - 1; fileBuffer[i]; i++) {
+      if (fileBuffer[i] == ' ') {
+        fileBuffer[i] = '\0';
+      }
+    }
+  }
   wchar_t *current = fileBuffer.get();
   
   nsAutoString dirName(current);

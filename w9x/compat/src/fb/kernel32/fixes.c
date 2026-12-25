@@ -13,7 +13,7 @@
 #define STATUS_PENDING ((DWORD)0x00000103L)
 #endif
 
-/* 9x crashes when lpThreadId is NULL. */
+/* 9x and NT 3.51 crash when lpThreadId is NULL. */
 HANDLE WINAPI w9x_CreateThread(LPSECURITY_ATTRIBUTES sa, SIZE_T stack, LPTHREAD_START_ROUTINE fn,
                                LPVOID arg, DWORD flags, LPDWORD tid)
 {
@@ -158,18 +158,6 @@ VOID WINAPI w9x_DeleteCriticalSection(LPCRITICAL_SECTION cs)
     REAL(DeleteCriticalSection);
     if (*(BYTE *)cs != 0)
         real_DeleteCriticalSection(cs);
-}
-
-/* GetDiskFreeSpace fails on "C:" (no trailing backslash) on 9x. */
-BOOL WINAPI w9x_GetDiskFreeSpaceExA(LPCSTR root, PULARGE_INTEGER avail, PULARGE_INTEGER total,
-                                    PULARGE_INTEGER freeb)
-{
-    char r[4] = "X:\\";
-    if (root && lstrlenA(root) == 2 && root[1] == ':') {
-        r[0] = root[0];
-        root = r;
-    }
-    return GetDiskFreeSpaceExA(root, avail, total, freeb);
 }
 
 /* CopyFileExW: unicows maps it to CopyFileExA, which 9x lacks. Copy with

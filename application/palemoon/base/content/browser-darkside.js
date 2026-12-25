@@ -1052,7 +1052,7 @@ var DarksideToolbarStyle = {
 };
 
 function DarksideDelayedStartup() {
-  // Windows 98/Me (version 4.x) can't draw see-through windows, so arrow
+  // Windows 9x and NT 4 (version 4.x) can't draw see-through windows, so arrow
   // panels (add-on install balloons, the bookmark panel and the like) are
   // drawn as plain boxes there (browser.css).
   try {

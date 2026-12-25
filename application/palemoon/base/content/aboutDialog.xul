@@ -55,7 +55,7 @@
           or getting involved in our development by tackling some of the issues found in our GitHub issue tracker.
 #endif
 #else
-          &brandFullName; is an internet suite for Windows 98 and Windows Me, built from the UXP platform and the Pale Moon source code.
+          &brandFullName; is an internet suite for Windows 95, 98 and Me and Windows NT 3.51 and 4.0, built from the UXP platform and the Pale Moon source code.
         </description>
         <description class="text-credits">
           It is an independent project and is not affiliated with or supported by Moonchild Productions. Downloads, help and bug reports are on the <label class="text-link" href="https://milocomputing.github.io/darkside/">Darkside website</label>.

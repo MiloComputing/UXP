@@ -100,6 +100,12 @@ struct Win32Mutex {
           mHandle( 0 ),
           mState( -1 ) {
         mHandle = CreateMutexW( 0, FALSE, mName.get() );
+        if ( !mHandle && GetLastError() == ERROR_PATH_NOT_FOUND ) {
+            // Darkside: "Local\\" came with Windows 2000. NT 4 refuses names
+            // with a backslash, and without this mutex we would not start.
+            int32_t slash = mName.RFindChar( '\\' );
+            mHandle = CreateMutexW( 0, FALSE, mName.get() + slash + 1 );
+        }
 #if MOZ_DEBUG_DDE
         printf( "CreateMutex error = 0x%08X\n", (int)GetLastError() );
 #endif

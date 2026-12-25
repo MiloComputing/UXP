@@ -1044,6 +1044,8 @@ static void cpuid(uint32_t fxn, uint32_t *a, uint32_t *b, uint32_t *c, uint32_t 
 
 /* MMX is always supported per
  *  Gecko v1.9.1 minimum CPU requirements */
+#include "mozilla/OSSavesSSE.h"
+
 #define SSE1_EDX_MASK (1UL << 25)
 #define SSE2_EDX_MASK (1UL << 26)
 #define SSE3_ECX_MASK (1UL <<  0)
@@ -1063,7 +1065,9 @@ static int sse_version_available(void)
 	if (sse_version == -1) {
 		sse_version = 0;
 		cpuid(function, &a, &b, &c, &d);
-		if (c & SSE3_ECX_MASK)
+		if (!MozOSSavesSSE())
+			sse_version = 0;
+		else if (c & SSE3_ECX_MASK)
 			sse_version = 3;
 		else if (d & SSE2_EDX_MASK)
 			sse_version = 2;

@@ -9,6 +9,7 @@
  */
 
 #include "libyuv/cpu_id.h"
+#include "mozilla/OSSavesSSE.h"
 
 #if defined(_MSC_VER)
 #include <intrin.h>  // For __cpuidex()
@@ -222,6 +223,10 @@ static SAFEBUFFERS int GetCpuFlags(void) {
   int cpu_info7[4] = {0, 0, 0, 0};
   CpuId(0, 0, cpu_info0);
   CpuId(1, 0, cpu_info1);
+  if (!MozOSSavesSSE()) {
+    cpu_info1[2] = 0;
+    cpu_info1[3] &= ~0x06000000;
+  }
   if (cpu_info0[0] >= 7) {
     CpuId(7, 0, cpu_info7);
   }

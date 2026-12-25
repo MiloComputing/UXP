@@ -403,13 +403,23 @@ nsWindowsShellService::IsDefaultBrowserVista(bool aCheckAllTypes,
   return true;
 }
 
-// Windows 9x: there is no helper.exe (no NSIS uninstaller in the 9x build) and
-// no per-user classes (HKCU\Software\Classes); HKEY_CLASSES_ROOT is the
-// machine-wide HKLM\Software\Classes. Register the handlers there directly.
+// Windows 9x and NT 4: there is no helper.exe (no NSIS uninstaller in the 9x
+// build) and no per-user classes (HKCU\Software\Classes came with Windows
+// 2000); HKEY_CLASSES_ROOT is the machine-wide HKLM\Software\Classes. Register
+// the handlers there directly. On NT 4 this needs an administrator.
 static bool
-IsWin9x()
+IsBeforeWin2000()
 {
-  return (::GetVersion() & 0x80000000) != 0;
+  return LOBYTE(::GetVersion()) < 5;
+}
+
+static void
+DeleteClassKey9x(const char* aKey)
+{
+  // RegDeleteKey removes subkeys too on 9x, but fails on NT if there are any
+  if (::RegDeleteKeyA(HKEY_CLASSES_ROOT, aKey) == ERROR_ACCESS_DENIED) {
+    ::SHDeleteKeyW(HKEY_CLASSES_ROOT, NS_ConvertASCIItoUTF16(aKey).get());
+  }
 }
 
 static bool
@@ -464,7 +474,7 @@ SetDefaultBrowser9x(bool aClaimAllTypes)
     ok &= SetRegString9x(key, "", open);
     // no DDE: Explorer would otherwise talk to whatever served it last
     snprintf(key, sizeof key, "%s\\shell\\open\\ddeexec", cls);
-    ::RegDeleteKeyA(HKEY_CLASSES_ROOT, key);
+    DeleteClassKey9x(key);
   }
 
   for (const char* proto : kProtocols) {
@@ -478,9 +488,8 @@ SetDefaultBrowser9x(bool aClaimAllTypes)
     ok &= SetRegString9x(key, "", "open");
     snprintf(key, sizeof key, "%s\\shell\\open\\command", proto);
     ok &= SetRegString9x(key, "", open);
-    // 9x RegDeleteKey removes subkeys too
     snprintf(key, sizeof key, "%s\\shell\\open\\ddeexec", proto);
-    ::RegDeleteKeyA(HKEY_CLASSES_ROOT, key);
+    DeleteClassKey9x(key);
   }
 
   if (aClaimAllTypes) {
@@ -616,7 +625,7 @@ nsWindowsShellService::IsDefaultBrowser(bool aStartupCheck,
   // default browser and if dde is disabled for each handler
   // and if it isn't disable it. When PaleMoon is not the default browser the
   // helper application will disable dde for each handler.
-  if (*aIsDefaultBrowser && aForAllTypes && !IsWin9x()) {
+  if (*aIsDefaultBrowser && aForAllTypes && !IsBeforeWin2000()) {
     // Check ftp settings
 
     end = gDDESettings + sizeof(gDDESettings) / sizeof(SETTING);
@@ -919,7 +928,7 @@ nsWindowsShellService::LaunchHTTPHandlerPane()
 NS_IMETHODIMP
 nsWindowsShellService::SetDefaultBrowser(bool aClaimAllTypes, bool aForAllUsers)
 {
-  if (IsWin9x()) {
+  if (IsBeforeWin2000()) {
     nsresult rv9x = SetDefaultBrowser9x(aClaimAllTypes);
     nsCOMPtr<nsIPrefBranch> prefs9x(do_GetService(NS_PREFSERVICE_CONTRACTID));
     if (prefs9x) {
@@ -1183,9 +1192,10 @@ nsWindowsShellService::SetDesktopBackground(nsIDOMElement* aElement,
         tile.Assign('0');
         break;
     }
-    // Windows 9x knows only tiled, centred and stretched (WallpaperStyle 0
-    // and 2): stretch for Fill and Fit, which came with Windows 7.
-    if ((::GetVersion() & 0x80000000) &&
+    // Windows 9x and NT 4 know only tiled, centred and stretched
+    // (WallpaperStyle 0 and 2): stretch for Fill and Fit, which came with
+    // Windows 7.
+    if (IsBeforeWin2000() &&
         (aPosition == BACKGROUND_FILL || aPosition == BACKGROUND_FIT)) {
       style.Assign('2');
     }

@@ -1,6 +1,8 @@
-/* Glyph-index GDI functions for Windows 9x, built on Uniscribe (usp10.dll,
-   which ships with Me and with IE5.5+ on 98). Approach as in KernelEx. */
+/* Glyph-index GDI functions for Windows 9x and NT 4, built on Uniscribe
+   (usp10.dll, which ships with Me and with IE5.5+ on 98). Approach as in
+   KernelEx. Without usp10.dll they read the font directly, see cmap.c. */
 #include "w9xutil.h"
+#include "cmap.h"
 #include <stdlib.h>
 #include <stdio.h>
 #include <usp10.h>
@@ -17,9 +19,12 @@ static PFREE pFree;
 
 static int usp(void)
 {
+    static int none;    /* don't search the disk again for every glyph */
+    if (none)
+        return 0;
     if (!pGetCMap) {
         HMODULE m = LoadLibraryA("usp10.dll");
-        if (!m) return 0;
+        if (!m) { none = 1; return 0; }
         pGetFP = (PGETFP)GetProcAddress(m, "ScriptGetFontProperties");
         pGetABC = (PGETABC)GetProcAddress(m, "ScriptGetGlyphABCWidth");
         pFree = (PFREE)GetProcAddress(m, "ScriptFreeCache");
@@ -33,10 +38,13 @@ DWORD WINAPI w9x_GetGlyphIndicesW(HDC hdc, LPCWSTR str, int c, LPWORD pgi, DWORD
     SCRIPT_CACHE sc = 0;
     HRESULT hr;
     int i;
-    if (!hdc || !str || !pgi || c < 0 || !usp())
+    if (!hdc || !str || !pgi || c < 0)
         return GDI_ERROR;
     if (c == 0)
         return 0;
+    if (!usp())
+        return w9xf_glyphs(hdc, str, c, pgi, (fl & GGI_MARK_NONEXISTING_GLYPHS) ? 0xFFFF : 0, 0) ?
+               (DWORD)c : GDI_ERROR;
     hr = pGetCMap(hdc, &sc, str, c, 0, pgi);
     if (hr != S_OK && hr != S_FALSE) {
         static LONG nfail;
@@ -71,8 +79,10 @@ BOOL WINAPI w9x_GetCharWidthI(HDC hdc, UINT first, UINT cgi, LPWORD pgi, LPINT w
 {
     SCRIPT_CACHE sc = 0;
     UINT i;
-    if (!hdc || !widths || !usp())
+    if (!hdc || !widths)
         return FALSE;
+    if (!usp())
+        return w9xf_widths(hdc, pgi, first, (int)cgi, widths);
     for (i = 0; i < cgi; i++)
         if (!glyph_width(hdc, &sc, pgi ? pgi[i] : (WORD)(first + i), &widths[i])) {
             pFree(&sc);
@@ -87,8 +97,16 @@ BOOL WINAPI w9x_GetTextExtentPointI(HDC hdc, LPWORD pgi, int cgi, LPSIZE size)
     SCRIPT_CACHE sc = 0;
     TEXTMETRICA tm;
     int i, w, total = 0;
-    if (!hdc || !size || cgi < 0 || !usp())
+    if (!hdc || !size || cgi < 0)
         return FALSE;
+    if (!usp()) {
+        for (i = 0; i < cgi; i++) {
+            if (!w9xf_widths(hdc, &pgi[i], 0, 1, &w))
+                return FALSE;
+            total += w;
+        }
+        cgi = 0;
+    }
     for (i = 0; i < cgi; i++) {
         if (!glyph_width(hdc, &sc, pgi[i], &w)) {
             pFree(&sc);
@@ -96,7 +114,8 @@ BOOL WINAPI w9x_GetTextExtentPointI(HDC hdc, LPWORD pgi, int cgi, LPSIZE size)
         }
         total += w;
     }
-    pFree(&sc);
+    if (sc)
+        pFree(&sc);
     GetTextMetricsA(hdc, &tm);
     size->cx = total;
     size->cy = tm.tmHeight;
@@ -157,6 +176,23 @@ DWORD WINAPI w9x_GetGlyphOutlineW(HDC hdc, UINT ch, UINT fmt, LPGLYPHMETRICS gm,
     DWORD r;
     UINT orig = ch;
     MAT2 mcopy;
+    if (!w9xu_is9x()) {     /* NT 4 and older */
+        typedef DWORD (WINAPI *F)(HDC, UINT, UINT, LPGLYPHMETRICS, DWORD, LPVOID, const MAT2 *);
+        static F real;
+        if (!real) real = (F)w9xu_real("gdi32.dll", "GetGlyphOutlineW");
+        if (fmt & GGO_GLYPH_INDEX) {
+            WORD in = (WORD)ch, g;
+            if (w9xf_nt4_symbol(hdc, &in, 1, &g))
+                ch = g;
+            if (w9xf_chars(hdc, &in, 1, &g)) {
+                ch = g;
+                fmt &= ~GGO_GLYPH_INDEX;
+            }
+        }
+        if ((GetVersion() & 0xFF) < 5)
+            fmt &= ~0x100u;     /* GGO_UNHINTED is new in Windows 2000 */
+        return real ? real(hdc, ch, fmt, gm, cb, buf, m) : GDI_ERROR;
+    }
     /* 9x fails with ERROR_INVALID_PARAMETER when the MAT2 is in read-only
        memory (gfxGDIFont passes a static const identity matrix). */
     if (m) {

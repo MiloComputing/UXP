@@ -63,6 +63,8 @@ GetGFX2DLog()
 }
 #endif
 
+#include "mozilla/OSSavesSSE.h"
+
 // The following code was largely taken from xpcom/glue/SSE.cpp and
 // made a little simpler.
 enum CPUIDRegister { eax = 0, ebx = 1, ecx = 2, edx = 3 };
@@ -210,7 +212,7 @@ Factory::HasSSE2()
   } sDetectionState = UNINITIALIZED;
 
   if (sDetectionState == UNINITIALIZED) {
-    sDetectionState = HasCPUIDBit(1u, edx, (1u<<26)) ? HAS_SSE2 : NO_SSE2;
+    sDetectionState = MozOSSavesSSE() && HasCPUIDBit(1u, edx, (1u<<26)) ? HAS_SSE2 : NO_SSE2;
   }
   return sDetectionState == HAS_SSE2;
 #else

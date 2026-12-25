@@ -3,6 +3,8 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
+#include "mozilla/OSSavesSSE.h"
+
 #include "gc/Marking.h"
 #include "jit/Disassembler.h"
 #include "jit/JitCompartment.h"
@@ -262,6 +264,32 @@ ReadXGETBV()
     return xcr0EAX;
 }
 
+#if defined(__MINGW32__) && defined(__i386__)
+// This replaces the function of the same name in libmingwex, which only looks
+// at cpuid. fesetenv() and _controlfp() use it to decide whether to run
+// ldmxcsr, which faults if the OS doesn't support SSE. fdlibm::nearbyint()
+// calls fesetenv().
+extern "C" int
+__mingw_has_sse(void)
+{
+    static int hasSSE = -1;
+    if (hasSSE == -1) {
+        int flagsEAX = 1;
+        int flagsEDX = 0;
+        asm (
+             "pushl %%ebx;"
+             "cpuid;"
+             "popl %%ebx;"
+             : "+a" (flagsEAX), "=d" (flagsEDX)
+             :
+             : "%ecx"
+             );
+        hasSSE = MozOSSavesSSE() && (flagsEDX & (1 << 25));
+    }
+    return hasSSE;
+}
+#endif
+
 void
 CPUInfo::SetSSEVersion()
 {
@@ -310,6 +338,13 @@ CPUInfo::SetSSEVersion()
     static const int SSSE3Bit = 1 << 9;
     static const int SSE41Bit = 1 << 19;
     static const int SSE42Bit = 1 << 20;
+    static const int POPCNTBit = 1 << 23;
+
+    // popcnt works on general registers, so it doesn't need the OS.
+    if (!MozOSSavesSSE()) {
+        flagsECX &= POPCNTBit;
+        flagsEDX &= ~(SSEBit | SSE2Bit);
+    }
 
     if (flagsECX & SSE42Bit)      maxSSEVersion = SSE4_2;
     else if (flagsECX & SSE41Bit) maxSSEVersion = SSE4_1;
@@ -333,8 +368,6 @@ CPUInfo::SetSSEVersion()
         static const int xcr0AVXBit = 1 << 2;
         avxPresent = (xcr0EAX & xcr0SSEBit) && (xcr0EAX & xcr0AVXBit);
     }
-
-    static const int POPCNTBit = 1 << 23;
 
     popcntPresent = (flagsECX & POPCNTBit);
 

@@ -32,3 +32,32 @@ int WINAPI w9x_GetWindowRgnBox(HWND hwnd, LPRECT rc)
     dobj(rgn);
     return r;
 }
+
+/* No animation: just show or hide. */
+BOOL WINAPI w9x_AnimateWindow(HWND hwnd, DWORD ms, DWORD flags)
+{
+    (void)ms;
+    if (!IsWindow(hwnd)) {
+        SetLastError(ERROR_INVALID_WINDOW_HANDLE);
+        return FALSE;
+    }
+    ShowWindow(hwnd, (flags & AW_HIDE) ? SW_HIDE : (flags & AW_ACTIVATE) ? SW_SHOW : SW_SHOWNA);
+    return TRUE;
+}
+
+/* One flash instead of a timed series. */
+BOOL WINAPI w9x_FlashWindowEx(PFLASHWINFO fi)
+{
+    if (!fi || fi->cbSize != sizeof(FLASHWINFO)) {
+        SetLastError(ERROR_INVALID_PARAMETER);
+        return FALSE;
+    }
+    return FlashWindow(fi->hwnd, (fi->dwFlags & FLASHW_ALL) != 0);
+}
+
+/* Whether the message was already replied to can't be told. */
+DWORD WINAPI w9x_InSendMessageEx(LPVOID reserved)
+{
+    (void)reserved;
+    return InSendMessage() ? ISMEX_SEND : ISMEX_NOSEND;
+}

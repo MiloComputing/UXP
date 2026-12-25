@@ -100,6 +100,10 @@ typedef struct {
     cairo_bool_t is_bitmap;
     cairo_bool_t is_type1;
     cairo_bool_t delete_scaled_hfont;
+
+    /* Darkside: GDI can't draw text with this transform, so the glyphs
+     * are drawn from their outlines. See _transform_needs_outlines(). */
+    cairo_bool_t use_outlines;
 } cairo_win32_scaled_font_t;
 
 static cairo_status_t
@@ -209,6 +213,21 @@ _compute_transform (cairo_win32_scaled_font_t *scaled_font,
 	cairo_matrix_init_identity (&scaled_font->device_to_logical);
 
     return CAIRO_STATUS_SUCCESS;
+}
+
+/* Darkside: Windows 9x has no GM_ADVANCED graphics mode. The w9xcompat
+ * SetWorldTransform can only scale and move there, and text is never mirrored.
+ * Asking for more used to fail, which put the scaled font and then the whole
+ * target surface into an error state: nothing more was drawn on the page.
+ */
+static cairo_bool_t
+_transform_needs_outlines (const cairo_win32_scaled_font_t *scaled_font)
+{
+    if (! (GetVersion () & 0x80000000))
+	return FALSE;
+
+    return ! scaled_font->preserve_axes || scaled_font->swap_axes ||
+	   scaled_font->swap_x || scaled_font->swap_y;
 }
 
 static cairo_bool_t
@@ -337,6 +356,7 @@ _win32_scaled_font_create (LOGFONTW                   *logfont,
     status = _compute_transform (f, &scale);
     if (status)
 	goto FAIL;
+    f->use_outlines = _transform_needs_outlines (f);
 
     status = _cairo_scaled_font_init (&f->base, font_face,
 				      font_matrix, ctm, options,
@@ -515,6 +535,12 @@ _cairo_win32_scaled_font_is_bitmap (cairo_scaled_font_t *scaled_font)
     win32_scaled_font = (cairo_win32_scaled_font_t *) scaled_font;
 
     return win32_scaled_font->is_bitmap;
+}
+
+cairo_bool_t
+_cairo_win32_scaled_font_uses_outlines (cairo_scaled_font_t *scaled_font)
+{
+    return ((cairo_win32_scaled_font_t *) scaled_font)->use_outlines;
 }
 
 static void
@@ -869,7 +895,8 @@ _cairo_win32_scaled_font_set_metrics (cairo_win32_scaled_font_t *scaled_font)
     hdc = _get_global_font_dc ();
     assert (hdc != NULL);
 
-    if (scaled_font->preserve_axes || scaled_font->base.options.hint_metrics == CAIRO_HINT_METRICS_OFF) {
+    if (! scaled_font->use_outlines &&
+	(scaled_font->preserve_axes || scaled_font->base.options.hint_metrics == CAIRO_HINT_METRICS_OFF)) {
 	/* For 90-degree rotations (including 0), we get the metrics
 	 * from the GDI in logical space, then convert back to font space
 	 */
@@ -893,6 +920,18 @@ _cairo_win32_scaled_font_set_metrics (cairo_win32_scaled_font_t *scaled_font)
 	 * avoid them.
 	 */
 	status = _cairo_win32_scaled_font_select_unscaled_font (&scaled_font->base, hdc);
+	if (status && scaled_font->use_outlines) {
+	    /* Not an outline font. Its glyphs stay blank; an error here
+	     * would stop all further drawing on the target. */
+	    scaled_font->is_bitmap = TRUE;
+	    scaled_font->is_type1 = FALSE;
+	    extents.ascent = 0.8;
+	    extents.descent = 0.2;
+	    extents.height = 1.0;
+	    extents.max_x_advance = 1.0;
+	    extents.max_y_advance = 0;
+	    return _cairo_scaled_font_set_metrics (&scaled_font->base, &extents);
+	}
 	if (status)
 	    return status;
 	GetTextMetrics (hdc, &metrics);
@@ -944,7 +983,9 @@ _cairo_win32_scaled_font_init_glyph_metrics (cairo_win32_scaled_font_t *scaled_f
     hdc = _get_global_font_dc ();
     assert (hdc != NULL);
 
-    if (scaled_font->is_bitmap) {
+    if (scaled_font->is_bitmap && scaled_font->use_outlines) {
+	memset (&extents, 0, sizeof (extents));
+    } else if (scaled_font->is_bitmap) {
 	/* GetGlyphOutline will not work. Assume that the glyph does not extend outside the font box. */
 	cairo_font_extents_t font_extents;
 	INT width = 0;
@@ -970,7 +1011,8 @@ _cairo_win32_scaled_font_init_glyph_metrics (cairo_win32_scaled_font_t *scaled_f
 	extents.height = scaled_font->base.ctm.yy * (font_extents.ascent + font_extents.descent) / scaled_font->y_scale;
 	extents.x_advance = extents.width;
 	extents.y_advance = 0;
-    } else if (scaled_font->preserve_axes && scaled_font->base.options.hint_metrics != CAIRO_HINT_METRICS_OFF) {
+    } else if (! scaled_font->use_outlines &&
+	       scaled_font->preserve_axes && scaled_font->base.options.hint_metrics != CAIRO_HINT_METRICS_OFF) {
 	/* If we aren't rotating / skewing the axes, then we get the metrics
 	 * from the GDI in device space and convert to font space.
 	 */
@@ -1403,6 +1445,10 @@ _cairo_win32_scaled_font_show_glyphs (void			*abstract_font,
     if (width == 0 || height == 0)
 	return CAIRO_STATUS_SUCCESS;
 
+    /* the caller then composites the images made by init_glyph_surface */
+    if (scaled_font->use_outlines)
+	return CAIRO_INT_STATUS_UNSUPPORTED;
+
     if (_cairo_surface_is_win32 (generic_surface) &&
 	surface->format == CAIRO_FORMAT_RGB24 &&
 	(generic_surface->permit_subpixel_antialiasing || scaled_font->quality != CLEARTYPE_QUALITY) &&
@@ -1626,6 +1672,53 @@ exit1:
     return status;
 }
 
+/* Draw the glyph's image by filling its outline. */
+static cairo_status_t
+_init_glyph_surface_from_outline (cairo_win32_scaled_font_t *scaled_font,
+				  cairo_scaled_glyph_t      *scaled_glyph)
+{
+    cairo_surface_t *image;
+    cairo_status_t status;
+    int x1, y1, x2, y2;
+
+    x1 = _cairo_fixed_integer_floor (scaled_glyph->bbox.p1.x);
+    y1 = _cairo_fixed_integer_floor (scaled_glyph->bbox.p1.y);
+    x2 = _cairo_fixed_integer_ceil (scaled_glyph->bbox.p2.x);
+    y2 = _cairo_fixed_integer_ceil (scaled_glyph->bbox.p2.y);
+
+    image = cairo_image_surface_create (CAIRO_FORMAT_A8, x2 - x1, y2 - y1);
+    status = image->status;
+
+    /* A glyph without an outline stays blank. */
+    if (status == CAIRO_STATUS_SUCCESS && x2 > x1 && y2 > y1 &&
+	(scaled_glyph->path != NULL ||
+	 _cairo_win32_scaled_font_init_glyph_path (scaled_font, scaled_glyph) == CAIRO_STATUS_SUCCESS))
+    {
+	cairo_fixed_t dx = _cairo_fixed_from_int (x1);
+	cairo_fixed_t dy = _cairo_fixed_from_int (y1);
+
+	_cairo_path_fixed_translate (scaled_glyph->path, -dx, -dy);
+	status = _cairo_surface_fill (image, CAIRO_OPERATOR_OVER,
+				      &_cairo_pattern_white.base,
+				      scaled_glyph->path,
+				      CAIRO_FILL_RULE_WINDING,
+				      CAIRO_GSTATE_TOLERANCE_DEFAULT,
+				      CAIRO_ANTIALIAS_DEFAULT,
+				      NULL);
+	_cairo_path_fixed_translate (scaled_glyph->path, dx, dy);
+    }
+    if (status) {
+	cairo_surface_destroy (image);
+	return status;
+    }
+
+    cairo_surface_set_device_offset (image, -x1, -y1);
+    _cairo_scaled_glyph_set_surface (scaled_glyph,
+				     &scaled_font->base,
+				     (cairo_image_surface_t *) image);
+    return CAIRO_STATUS_SUCCESS;
+}
+
 static cairo_status_t
 _cairo_win32_scaled_font_init_glyph_surface (cairo_win32_scaled_font_t *scaled_font,
                                              cairo_scaled_glyph_t      *scaled_glyph)
@@ -1637,6 +1730,9 @@ _cairo_win32_scaled_font_init_glyph_surface (cairo_win32_scaled_font_t *scaled_f
     cairo_surface_t *image;
     int width, height;
     int x1, y1, x2, y2;
+
+    if (scaled_font->use_outlines)
+	return _init_glyph_surface_from_outline (scaled_font, scaled_glyph);
 
     x1 = _cairo_fixed_integer_floor (scaled_glyph->bbox.p1.x);
     y1 = _cairo_fixed_integer_floor (scaled_glyph->bbox.p1.y);
@@ -1707,6 +1803,8 @@ _cairo_win32_scaled_font_init_glyph_path (cairo_win32_scaled_font_t *scaled_font
     cairo_path_fixed_t *path;
     cairo_matrix_t transform;
     cairo_fixed_t x, y;
+    cairo_bool_t unscaled = scaled_font->use_outlines ||
+	scaled_font->base.options.hint_style == CAIRO_HINT_STYLE_NONE;
 
     if (scaled_font->is_bitmap)
 	return CAIRO_INT_STATUS_UNSUPPORTED;
@@ -1718,7 +1816,7 @@ _cairo_win32_scaled_font_init_glyph_path (cairo_win32_scaled_font_t *scaled_font
     if (!path)
 	return _cairo_error (CAIRO_STATUS_NO_MEMORY);
 
-    if (scaled_font->base.options.hint_style == CAIRO_HINT_STYLE_NONE) {
+    if (unscaled) {
         status = _cairo_win32_scaled_font_select_unscaled_font (&scaled_font->base, hdc);
         transform = scaled_font->base.scale;
         cairo_matrix_scale (&transform, 1.0/scaled_font->em_square, 1.0/scaled_font->em_square);
@@ -1853,7 +1951,7 @@ _cairo_win32_scaled_font_init_glyph_path (cairo_win32_scaled_font_t *scaled_font
     free (buffer);
 
  CLEANUP_FONT:
-    if (scaled_font->base.options.hint_style == CAIRO_HINT_STYLE_NONE)
+    if (unscaled)
 	_cairo_win32_scaled_font_done_unscaled_font (&scaled_font->base);
     else
 	cairo_win32_scaled_font_done_font (&scaled_font->base);

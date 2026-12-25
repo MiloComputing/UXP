@@ -177,6 +177,8 @@ void nsWindow::ForcePresent()
 // WM_PAINT is followed a moment later by one more repaint of the window,
 // which redraws it from the retained layers. Timers with the same id
 // coalesce; the repaint the timer asks for doesn't schedule another.
+//
+// NT 3.51 needs it too: the page of a new Composer window stayed black.
 static const UINT_PTR kW9xRepaintTimerID = 0x9F9A;
 static const wchar_t kW9xRepaintProp[] = L"MozW9xSecondPaint";
 
@@ -194,7 +196,8 @@ W9xRepaintTimerProc(HWND aWnd, UINT, UINT_PTR aID, DWORD)
 static void
 W9xScheduleSecondPaint(HWND aWnd)
 {
-  if (!(::GetVersion() & 0x80000000)) {
+  DWORD version = ::GetVersion();
+  if (!(version & 0x80000000) && LOBYTE(version) >= 4) {
     return;
   }
   if (::RemovePropW(aWnd, kW9xRepaintProp)) {

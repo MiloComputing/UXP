@@ -27,6 +27,7 @@
 #include "libavutil/x86/cpu.h"
 #include "libavutil/cpu.h"
 #include "libavutil/cpu_internal.h"
+#include "mozilla/OSSavesSSE.h"
 
 #if HAVE_X86ASM
 
@@ -105,6 +106,10 @@ int ff_get_cpu_flags_x86(void)
 
     if (max_std_level >= 1) {
         cpuid(1, eax, ebx, ecx, std_caps);
+        if (!MozOSSavesSSE()) {
+            ecx = 0;
+            std_caps &= ~((1 << 25) | (1 << 26));
+        }
         family = ((eax >> 8) & 0xf) + ((eax >> 20) & 0xff);
         model  = ((eax >> 4) & 0xf) + ((eax >> 12) & 0xf0);
         if (std_caps & (1 << 15))

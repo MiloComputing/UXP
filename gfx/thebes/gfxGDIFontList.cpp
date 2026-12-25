@@ -474,6 +474,12 @@ GDIFontFamily::FamilyAddStylesProc(const ENUMLOGFONTEXW *lpelfe,
                                         const NEWTEXTMETRICEXW *nmetrics,
                                         DWORD fontType, LPARAM data)
 {
+    // Windows 9x: some TrueType families also have bitmap faces (Symbol on Me).
+    // Those can't draw glyph indices there, see EnumFontFamExProc.
+    if (!(fontType & TRUETYPE_FONTTYPE) && (::GetVersion() & 0x80000000)) {
+        return 1;
+    }
+
     const NEWTEXTMETRICW& metrics = nmetrics->ntmTm;
     LOGFONTW logFont = lpelfe->elfLogFont;
     GDIFontFamily *ff = reinterpret_cast<GDIFontFamily*>(data);
@@ -698,6 +704,10 @@ gfxGDIFontList::GetFontSubstitutes()
             actualFontName.AssignASCII(kBuiltinSubstitutes[k][1]);
             BuildKeyNameFromFontName(actualFontName);
             ff = mFontFamilies.GetWeak(actualFontName);
+            if (!ff && actualFontName.EqualsLiteral("tahoma")) {
+                // Windows 95 came without Tahoma.
+                ff = mFontFamilies.GetWeak(NS_LITERAL_STRING("arial"));
+            }
             if (ff) {
                 mFontSubstitutes.Put(substituteName, ff);
                 mNonExistingFonts.RemoveElement(substituteName);
@@ -1208,6 +1218,11 @@ int CALLBACK GDIFontInfo::EnumerateFontsForFamily(
 
     AutoSelectFont font(hdc, &logFont);
     if (!font.IsValid()) {
+        return 1;
+    }
+
+    // Skip bitmap faces on Windows 9x, as FamilyAddStylesProc does.
+    if (!(fontType & TRUETYPE_FONTTYPE) && (::GetVersion() & 0x80000000)) {
         return 1;
     }
 

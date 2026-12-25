@@ -17,6 +17,7 @@
 #endif
 
 #include "vpx_config.h"
+#include "mozilla/OSSavesSSE.h"
 #include "vpx/vpx_integer.h"
 
 #ifdef __cplusplus
@@ -200,6 +201,10 @@ static INLINE int x86_simd_caps(void) {
 
   /* Get the standard feature flags */
   cpuid(1, 0, reg_eax, reg_ebx, reg_ecx, reg_edx);
+  if (!MozOSSavesSSE()) {
+    reg_ecx = 0;
+    reg_edx &= ~(SSE_BITS | SSE2_BITS);
+  }
 
   flags |= FEATURE_SET(reg_edx, MMX) ? HAS_MMX : 0;
   flags |= FEATURE_SET(reg_edx, SSE) ? HAS_SSE : 0;

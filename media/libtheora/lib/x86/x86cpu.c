@@ -19,6 +19,7 @@
  ********************************************************************/
 
 #include "x86cpu.h"
+#include "mozilla/OSSavesSSE.h"
 
 #if !defined(OC_X86_ASM)
 ogg_uint32_t oc_cpu_flags_get(void){
@@ -53,6 +54,7 @@ static ogg_uint32_t oc_parse_intel_flags(ogg_uint32_t _edx,ogg_uint32_t _ecx){
   /*If there isn't even MMX, give up.*/
   if(!(_edx&0x00800000))return 0;
   flags=OC_CPU_X86_MMX;
+  if(!MozOSSavesSSE())return flags;
   if(_edx&0x02000000)flags|=OC_CPU_X86_MMXEXT|OC_CPU_X86_SSE;
   if(_edx&0x04000000)flags|=OC_CPU_X86_SSE2;
   if(_ecx&0x00000001)flags|=OC_CPU_X86_PNI;
@@ -70,6 +72,7 @@ static ogg_uint32_t oc_parse_amd_flags(ogg_uint32_t _edx,ogg_uint32_t _ecx){
   if(_edx&0x00400000)flags|=OC_CPU_X86_MMXEXT;
   if(_edx&0x80000000)flags|=OC_CPU_X86_3DNOW;
   if(_edx&0x40000000)flags|=OC_CPU_X86_3DNOWEXT;
+  if(!MozOSSavesSSE())return flags;
   if(_ecx&0x00000040)flags|=OC_CPU_X86_SSE4A;
   if(_ecx&0x00000800)flags|=OC_CPU_X86_SSE5;
   return flags;

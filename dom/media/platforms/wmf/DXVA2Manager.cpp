@@ -20,6 +20,8 @@
 #include "nsPrintfCString.h"
 #include "VideoUtils.h"
 
+// Newer mingw-w64 headers (mfidl.h) already define this one.
+#if !defined(__MINGW64_VERSION_MAJOR) || __MINGW64_VERSION_MAJOR < 14
 const CLSID CLSID_VideoProcessorMFT =
 {
   0x88753b26,
@@ -27,6 +29,7 @@ const CLSID CLSID_VideoProcessorMFT =
   0x49bd,
   { 0xb2, 0xe7, 0xc, 0x44, 0x5c, 0x78, 0xc9, 0x82 }
 };
+#endif
 
 const GUID MF_XVP_PLAYBACK_MODE =
 {

@@ -249,6 +249,13 @@ void MessagePumpForUI::InitMessageWnd() {
 
   message_hwnd_ =
       CreateWindow(kWndClass, 0, 0, 0, 0, 0, 0, HWND_MESSAGE, 0, hinst, 0);
+  if (!message_hwnd_) {
+    // Darkside: message-only windows need Windows 2000. Windows NT 4 refuses
+    // to create one, and without a window no posted work would ever run on
+    // this thread. Use a normal window that is never shown.
+    message_hwnd_ = CreateWindowEx(WS_EX_TOOLWINDOW, kWndClass, 0, WS_POPUP,
+                                   0, 0, 0, 0, 0, 0, hinst, 0);
+  }
   DCHECK(message_hwnd_);
 }
 

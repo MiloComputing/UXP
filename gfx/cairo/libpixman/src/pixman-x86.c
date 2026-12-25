@@ -24,6 +24,7 @@
 #endif
 
 #include "pixman-private.h"
+#include "mozilla/OSSavesSSE.h"
 
 #if defined(USE_X86_MMX) || defined (USE_SSE2) || defined (USE_SSSE3)
 
@@ -166,6 +167,11 @@ detect_cpu_features (void)
 
     /* Get feature bits */
     pixman_cpuid (0x01, &a, &b, &c, &d);
+    if (!MozOSSavesSSE ())
+    {
+	c = 0;
+	d &= ~((1 << 25) | (1 << 26));
+    }
     if (d & (1 << 15))
 	features |= X86_CMOV;
     if (d & (1 << 23))

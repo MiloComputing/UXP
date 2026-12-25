@@ -124,6 +124,15 @@ FindCOMWindow()
     }
   }
 
+  // Darkside: without message-only windows (Windows NT 4), COM's window is a
+  // hidden top-level one.
+  last = 0;
+  while ((last = FindWindowExW(NULL, last, kCOMWindowClassName, NULL))) {
+    if (GetWindowThreadProcessId(last, NULL) == gUIThreadId) {
+      return last;
+    }
+  }
+
   return (HWND)0;
 }
 

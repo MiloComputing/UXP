@@ -198,6 +198,10 @@ _cairo_win32_scaled_font_is_type1 (cairo_scaled_font_t *scaled_font);
 cairo_bool_t
 _cairo_win32_scaled_font_is_bitmap (cairo_scaled_font_t *scaled_font);
 
+/* GDI can't draw text with this font's transform (rotated text on Windows 9x) */
+cairo_bool_t
+_cairo_win32_scaled_font_uses_outlines (cairo_scaled_font_t *scaled_font);
+
 #ifdef CAIRO_HAS_DWRITE_FONT
 
 cairo_int_status_t

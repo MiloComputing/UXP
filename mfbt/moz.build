@@ -64,6 +64,7 @@ EXPORTS.mozilla = [
     'NullPtr.h',
     'Opaque.h',
     'OperatorNewExtensions.h',
+    'OSSavesSSE.h',
     'Pair.h',
     'PodOperations.h',
     'Poison.h',

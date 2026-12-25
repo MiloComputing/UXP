@@ -631,6 +631,10 @@
        // have the enough rights to read/write permissions).
        // However we can safely ignore errors. The file was already
        // moved. Setting permissions is not mandatory.
+       // Darkside: NT 3.51 doesn't have the functions for it.
+       if (!WinFile.GetNamedSecurityInfo) {
+         return;
+       }
        let dacl = new ctypes.voidptr_t();
        let sd = new ctypes.voidptr_t();
        WinFile.GetNamedSecurityInfo(destPath, Const.SE_FILE_OBJECT,

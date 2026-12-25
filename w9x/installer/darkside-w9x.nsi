@@ -1,6 +1,7 @@
-; Installer for Darkside, the Windows 9x internet suite.
+; Installer for Darkside, the internet suite for Windows 9x, NT 3.51 and NT 4.0.
 ; ANSI NSIS (Unicode installers don't run on Windows 9x).
-;   makensis -DSRCDIR=<packaged darkside dir> -DVERSION=<x.y.z> -DOUTFILE=<exe> darkside-w9x.nsi
+;   makensis -DSRCDIR=<packaged darkside dir> -DVERSION=<x.y.z> -DOUTFILE=<exe>
+;            -DPLUGINDIR=<dir with w9xsetup.dll> darkside-w9x.nsi
 
 Unicode false
 SetCompressor /SOLID lzma
@@ -17,6 +18,11 @@ RequestExecutionLevel admin
   !define OUTFILE "darkside-setup.exe"
 !endif
 
+!ifndef PLUGINDIR
+  !error "define PLUGINDIR"
+!endif
+!addplugindir /x86-ansi "${PLUGINDIR}"
+
 !define APPNAME "Darkside"
 !define EXE "darkside.exe"
 !define REGKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\Darkside"
@@ -30,9 +36,24 @@ RequestExecutionLevel admin
 !include "MUI2.nsh"
 !include "nsDialogs.nsh"
 !include "LogicLib.nsh"
+!include "WinVer.nsh"
 
 Var QuickLaunchBox
 Var QuickLaunchOn
+Var OldShell ; "3" on NT 3.51: no Start menu, desktop or tray. Asking for
+             ; $DESKTOP or $SMPROGRAMS crashes there.
+
+!macro FindShell
+  ReadRegStr $OldShell HKLM "SOFTWARE\Microsoft\Windows NT\CurrentVersion" "CurrentVersion"
+  StrCpy $OldShell $OldShell 1
+!macroend
+!macro Progman COMMANDS
+  StrCpy $0 '${COMMANDS}'
+  w9xsetup::Progman
+!macroend
+!macro ProgmanItem COMMAND TITLE
+  !insertmacro Progman '[AddItem($1\${COMMAND},"${TITLE}")]'
+!macroend
 
 Name "${APPNAME}"
 OutFile "${OUTFILE}"
@@ -54,7 +75,7 @@ VIAddVersionKey "LegalCopyright" "Mozilla Public License 2.0"
 !define MUI_HEADERIMAGE_RIGHT
 !define MUI_HEADERIMAGE_BITMAP "${SRCDIR}\setup-header.bmp"
 !define MUI_ABORTWARNING
-!define MUI_WELCOMEPAGE_TEXT "This will install ${APPNAME} ${VERSION}, an internet suite for Windows 98 and Windows Me: a web browser, mail and newsgroups, a web page editor, an address book and IRC chat.$\r$\n$\r$\nClick Next to continue."
+!define MUI_WELCOMEPAGE_TEXT "This will install ${APPNAME} ${VERSION}, an internet suite for Windows 95, 98 and Me and Windows NT 3.51 and 4.0: a web browser, mail and newsgroups, a web page editor, an address book and IRC chat.$\r$\n$\r$\nClick Next to continue."
 !define MUI_FINISHPAGE_RUN "$INSTDIR\${EXE}"
 !define MUI_FINISHPAGE_RUN_TEXT "Start ${APPNAME}"
 !define MUI_FINISHPAGE_SHOWREADME "$INSTDIR\README-W9X.TXT"
@@ -66,6 +87,7 @@ VIAddVersionKey "LegalCopyright" "Mozilla Public License 2.0"
 Page custom QuickLaunchPage QuickLaunchPageLeave
 !define MUI_PAGE_CUSTOMFUNCTION_PRE CheckNotRunning
 !insertmacro MUI_PAGE_INSTFILES
+!define MUI_PAGE_CUSTOMFUNCTION_SHOW FinishPageShow
 !insertmacro MUI_PAGE_FINISH
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
@@ -77,13 +99,10 @@ Page custom QuickLaunchPage QuickLaunchPageLeave
 ; deleting it.
 !macro UnloadFontFn PREFIX
 Function ${PREFIX}UnloadFonts
-  StrCpy $R1 0
-  loop:
-    System::Call 'gdi32::RemoveFontResourceA(t "$INSTDIR\fonts\TwemojiMozilla.ttf") i .R0'
-    IntCmp $R0 0 done
-    IntOp $R1 $R1 + 1
-    IntCmp $R1 64 done loop done
-  done:
+  Push $0
+  StrCpy $0 "$INSTDIR\fonts\TwemojiMozilla.ttf"
+  w9xsetup::UnloadFont
+  Pop $0
 FunctionEnd
 !macroend
 !insertmacro UnloadFontFn ""
@@ -92,6 +111,39 @@ FunctionEnd
 ;; Quick Launch, as in the Netscape 7 and Mozilla 1.4 installers: the
 ;; choice is shown on every install, set as it is now
 Function .onInit
+  !insertmacro FindShell
+  ; NT: the program folder, HKEY_LOCAL_MACHINE and the shortcuts for all users
+  ; need rights. Without them setup would seem to work and leave no way to
+  ; uninstall. On 9x everyone counts as an administrator.
+  UserInfo::GetAccountType
+  Pop $0
+  ${If} $0 != "Admin"
+  ${AndIf} $0 != "Power"
+    MessageBox MB_OK|MB_ICONSTOP "To install ${APPNAME}, log on as an administrator.$\r$\n$\r$\nWithout an administrator you can use the zip instead: unzip it into a folder of your own and run ${EXE}." /SD IDOK
+    SetErrorLevel 5
+    Quit
+  ${EndIf}
+  ${If} ${IsWinNT4}
+  ${AndIf} ${AtMostServicePack} 5
+    MessageBox MB_YESNO|MB_ICONEXCLAMATION "${APPNAME} was made for Windows NT 4.0 with Service Pack 6a, and this computer has an older one. It may not start.$\r$\n$\r$\nInstall anyway?" /SD IDYES IDYES +2
+    Quit
+  ${EndIf}
+
+  ; Windows 95 and NT 3.51 don't come with msvcrt.dll, and Darkside can't
+  ; start without it. A copy next to darkside.exe will do as well.
+  StrCpy $0 "$INSTDIR\msvcrt.dll"
+  w9xsetup::CheckCRT
+  ${If} $0 != "ok"
+    ${If} $0 == "old"
+      StrCpy $1 "The file MSVCRT.DLL on this computer is too old for ${APPNAME}."
+    ${Else}
+      StrCpy $1 "${APPNAME} needs the file MSVCRT.DLL (Microsoft C Run-Time Library), which this computer doesn't have."
+    ${EndIf}
+    MessageBox MB_OK|MB_ICONSTOP "$1$\r$\n$\r$\nIt comes with Microsoft's Visual C++ 6.0 run-time files (VCREDIST.EXE, Microsoft article Q259403) and with many other programs. Install a recent version, restart Windows, and run this setup program again." /SD IDOK
+    SetErrorLevel 6
+    Quit
+  ${EndIf}
+
   StrCpy $QuickLaunchOn ${BST_UNCHECKED}
   ReadRegStr $0 HKCU "${RUNKEY}" "${RUNVALUE}"
   ${If} $0 != ""
@@ -100,6 +152,9 @@ Function .onInit
 FunctionEnd
 
 Function QuickLaunchPage
+  ${If} $OldShell == "3"
+    Abort ; skips the page
+  ${EndIf}
   !insertmacro MUI_HEADER_TEXT "Quick Launch" "Make ${APPNAME} start faster."
   nsDialogs::Create 1018
   Pop $0
@@ -116,6 +171,20 @@ FunctionEnd
 
 Function QuickLaunchPageLeave
   ${NSD_GetState} $QuickLaunchBox $QuickLaunchOn
+FunctionEnd
+
+; On NT 3.51 the keyboard can't leave the boxes on the last page. Go to the
+; Finish button once the page is up.
+Function FinishPageShow
+  ${If} $OldShell == "3"
+    ${NSD_CreateTimer} FinishPageFocus 200
+  ${EndIf}
+FunctionEnd
+
+Function FinishPageFocus
+  ${NSD_KillTimer} FinishPageFocus
+  GetDlgItem $0 $HWNDPARENT 1
+  SendMessage $HWNDPARENT ${WM_NEXTDLGCTL} $0 1
 FunctionEnd
 
 ;; A running Darkside keeps its files open. With Quick Launch it can be
@@ -142,16 +211,38 @@ Section "Install"
 
   WriteUninstaller "$INSTDIR\uninstall.exe"
 
-  CreateDirectory "$SMPROGRAMS\${APPNAME}"
-  CreateShortCut "$SMPROGRAMS\${APPNAME}\${APPNAME}.lnk" "$INSTDIR\${EXE}"
-  CreateShortCut "$SMPROGRAMS\${APPNAME}\${APPNAME} Mail & Newsgroups.lnk" "$INSTDIR\${EXE}" "-mail"
-  CreateShortCut "$SMPROGRAMS\${APPNAME}\${APPNAME} Composer.lnk" "$INSTDIR\${EXE}" "-edit"
-  CreateShortCut "$SMPROGRAMS\${APPNAME}\${APPNAME} IRC Chat.lnk" "$INSTDIR\${EXE}" "-chat"
-  CreateShortCut "$SMPROGRAMS\${APPNAME}\${APPNAME} (Safe Mode).lnk" "$INSTDIR\${EXE}" "-safe-mode"
-  ; as Netscape 7 had under Utilities: the only way to the profiles on 9x
-  CreateShortCut "$SMPROGRAMS\${APPNAME}\${APPNAME} Profile Manager.lnk" "$INSTDIR\${EXE}" "-profilemanager"
-  CreateShortCut "$SMPROGRAMS\${APPNAME}\Uninstall ${APPNAME}.lnk" "$INSTDIR\uninstall.exe"
-  CreateShortCut "$DESKTOP\${APPNAME}.lnk" "$INSTDIR\${EXE}"
+  ${If} $OldShell == "3"
+    ; a Program Manager group for all users. Its commands don't take quotes
+    ; around a program with arguments, so use the short name.
+    GetFullPathName /SHORT $1 "$INSTDIR"
+    !insertmacro Progman '[DeleteGroup("${APPNAME}",1)]'
+    !insertmacro Progman '[CreateGroup("${APPNAME}",1)]'
+    !insertmacro ProgmanItem "${EXE}" "${APPNAME}"
+    !insertmacro ProgmanItem "${EXE} -mail" "Mail & Newsgroups"
+    !insertmacro ProgmanItem "${EXE} -edit" "Composer"
+    !insertmacro ProgmanItem "${EXE} -chat" "IRC Chat"
+    !insertmacro ProgmanItem "${EXE} -safe-mode" "${APPNAME} (Safe Mode)"
+    !insertmacro ProgmanItem "${EXE} -profilemanager" "Profile Manager"
+    !insertmacro ProgmanItem "uninstall.exe" "Uninstall ${APPNAME}"
+    ; Program Manager came to the front, with Uninstall selected
+    BringToFront
+  ${Else}
+    ; shortcuts for all users on NT (no difference on 9x). Setup used to make
+    ; them only for whoever installed: remove those first.
+    Delete "$DESKTOP\${APPNAME}.lnk"
+    RMDir /r "$SMPROGRAMS\${APPNAME}"
+    SetShellVarContext all
+    CreateDirectory "$SMPROGRAMS\${APPNAME}"
+    CreateShortCut "$SMPROGRAMS\${APPNAME}\${APPNAME}.lnk" "$INSTDIR\${EXE}"
+    CreateShortCut "$SMPROGRAMS\${APPNAME}\${APPNAME} Mail & Newsgroups.lnk" "$INSTDIR\${EXE}" "-mail"
+    CreateShortCut "$SMPROGRAMS\${APPNAME}\${APPNAME} Composer.lnk" "$INSTDIR\${EXE}" "-edit"
+    CreateShortCut "$SMPROGRAMS\${APPNAME}\${APPNAME} IRC Chat.lnk" "$INSTDIR\${EXE}" "-chat"
+    CreateShortCut "$SMPROGRAMS\${APPNAME}\${APPNAME} (Safe Mode).lnk" "$INSTDIR\${EXE}" "-safe-mode"
+    ; as Netscape 7 had under Utilities: the only way to the profiles on 9x
+    CreateShortCut "$SMPROGRAMS\${APPNAME}\${APPNAME} Profile Manager.lnk" "$INSTDIR\${EXE}" "-profilemanager"
+    CreateShortCut "$SMPROGRAMS\${APPNAME}\Uninstall ${APPNAME}.lnk" "$INSTDIR\uninstall.exe"
+    CreateShortCut "$DESKTOP\${APPNAME}.lnk" "$INSTDIR\${EXE}"
+  ${EndIf}
 
   WriteRegStr HKLM "${REGKEY}" "DisplayName" "${APPNAME} ${VERSION}"
   WriteRegStr HKLM "${REGKEY}" "DisplayVersion" "${VERSION}"
@@ -172,10 +263,72 @@ Section "Install"
   ${EndIf}
 SectionEnd
 
+; Setting Darkside as the default browser before Windows 2000 writes these for
+; all users (nsWindowsShellService.cpp). Undo what still points here, or web
+; links would start a program that is gone. Internet Explorer gets them.
+!macro RestoreProtocol PROTO
+  ReadRegStr $0 HKCR "${PROTO}\shell\open\command" ""
+  StrLen $1 '"$INSTDIR\${EXE}"'
+  StrCpy $0 $0 $1
+  ${If} $0 == '"$INSTDIR\${EXE}"'
+    ${If} $R2 != ""
+      WriteRegStr HKCR "${PROTO}\shell\open\command" "" '"$R2" "%1"'
+      WriteRegStr HKCR "${PROTO}\DefaultIcon" "" "$R2,0"
+    ${Else}
+      DeleteRegKey HKCR "${PROTO}\shell"
+      DeleteRegKey HKCR "${PROTO}\DefaultIcon"
+    ${EndIf}
+  ${EndIf}
+!macroend
+!macro RestoreExt EXT
+  ReadRegStr $0 HKCR "${EXT}" ""
+  ${If} $0 == "DarksideHTML"
+    ReadRegStr $1 HKCR "htmlfile\shell\open\command" ""
+    ${If} $1 != ""
+      WriteRegStr HKCR "${EXT}" "" "htmlfile"
+    ${Else}
+      DeleteRegValue HKCR "${EXT}" ""
+    ${EndIf}
+  ${EndIf}
+!macroend
+
+Function un.RestoreDefaultBrowser
+  ReadRegStr $R2 HKLM "Software\Microsoft\Windows\CurrentVersion\App Paths\IEXPLORE.EXE" ""
+  ${IfNot} ${FileExists} "$R2"
+    StrCpy $R2 "$PROGRAMFILES\Plus!\Microsoft Internet\iexplore.exe"
+    ${IfNot} ${FileExists} "$R2"
+      StrCpy $R2 ""
+    ${EndIf}
+  ${EndIf}
+  !insertmacro RestoreProtocol "http"
+  !insertmacro RestoreProtocol "https"
+  !insertmacro RestoreProtocol "ftp"
+  !insertmacro RestoreExt ".htm"
+  !insertmacro RestoreExt ".html"
+  !insertmacro RestoreExt ".shtml"
+  !insertmacro RestoreExt ".xht"
+  !insertmacro RestoreExt ".xhtml"
+  DeleteRegKey HKCR "DarksideHTML"
+  DeleteRegKey HKCR "DarksideURL"
+  ReadRegStr $0 HKLM "Software\Clients\StartMenuInternet" ""
+  ${If} $0 == "DARKSIDE.EXE"
+    DeleteRegValue HKLM "Software\Clients\StartMenuInternet" ""
+  ${EndIf}
+  DeleteRegKey HKLM "Software\Clients\StartMenuInternet\DARKSIDE.EXE"
+FunctionEnd
+
 Function un.onInit
+  !insertmacro FindShell
+  UserInfo::GetAccountType
+  Pop $0
+  ${If} $0 != "Admin"
+  ${AndIf} $0 != "Power"
+    MessageBox MB_OK|MB_ICONSTOP "To remove ${APPNAME}, log on as an administrator." /SD IDOK
+    Abort
+  ${EndIf}
   FindWindow $0 "${MSGWINDOW}"
   ${If} $0 <> 0
-    MessageBox MB_OK|MB_ICONEXCLAMATION "${APPNAME} is running. Close all of its windows, and if Quick Launch is on, right-click the ${APPNAME} icon by the clock and choose Exit ${APPNAME}. Then run the uninstaller again."
+    MessageBox MB_OK|MB_ICONEXCLAMATION "${APPNAME} is running. Close all of its windows, and if Quick Launch is on, right-click the ${APPNAME} icon by the clock and choose Exit ${APPNAME}. Then run the uninstaller again." /SD IDOK
     Abort
   ${EndIf}
 FunctionEnd
@@ -183,10 +336,18 @@ FunctionEnd
 Section "Uninstall"
   ; only remove the folder if it really holds Darkside
   Call un.UnloadFonts
+  Call un.RestoreDefaultBrowser
   IfFileExists "$INSTDIR\${EXE}" 0 +2
     RMDir /r "$INSTDIR"
-  Delete "$DESKTOP\${APPNAME}.lnk"
-  RMDir /r "$SMPROGRAMS\${APPNAME}"
+  ${If} $OldShell == "3"
+    !insertmacro Progman '[DeleteGroup("${APPNAME}",1)]'
+  ${Else}
+    Delete "$DESKTOP\${APPNAME}.lnk"
+    RMDir /r "$SMPROGRAMS\${APPNAME}"
+    SetShellVarContext all
+    Delete "$DESKTOP\${APPNAME}.lnk"
+    RMDir /r "$SMPROGRAMS\${APPNAME}"
+  ${EndIf}
   DeleteRegValue HKCU "${RUNKEY}" "${RUNVALUE}"
   DeleteRegKey HKLM "${REGKEY}"
 SectionEnd

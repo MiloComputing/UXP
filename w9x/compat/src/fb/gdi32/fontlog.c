@@ -5,6 +5,7 @@
    for the first calls, logs when glyph indices are drawn with a font that
    isn't TrueType, where 9x treats them as character codes. */
 #include "w9xutil.h"
+#include "cmap.h"
 #include <stdio.h>
 #include <stddef.h>
 
@@ -53,15 +54,14 @@ HFONT WINAPI w9x_CreateFontIndirectW(const LOGFONTW *w)
     return f;
 }
 
-BOOL WINAPI w9x_ExtTextOutW(HDC dc, int x, int y, UINT opts, const RECT *rc, LPCWSTR s, UINT n,
-                            const INT *dx)
+typedef BOOL (WINAPI *F)(HDC, int, int, UINT, const RECT *, LPCWSTR, UINT, const INT *);
+
+static BOOL ext_text_out(F real, HDC dc, int x, int y, UINT opts, const RECT *rc, LPCWSTR s, UINT n,
+                         const INT *dx)
 {
-    typedef BOOL (WINAPI *F)(HDC, int, int, UINT, const RECT *, LPCWSTR, UINT, const INT *);
-    static F real;
     BOOL r;
-    if (!real) real = (F)w9xu_real("gdi32.dll", "ExtTextOutW");
     if ((opts & ETO_PDY) && dx && n) {
-        /* 9x has no ETO_PDY: lpDx is read as plain advances, so every other
+        /* 9x and NT 4 have no ETO_PDY: lpDx is read as plain advances, so every other
            glyph lands on top of its neighbour. Split the (dx, dy) pairs. */
         INT buf[256], *adv = n <= 256 ? buf : (INT *)HeapAlloc(GetProcessHeap(), 0, n * sizeof(INT));
         UINT k;
@@ -89,6 +89,30 @@ BOOL WINAPI w9x_ExtTextOutW(HDC dc, int x, int y, UINT opts, const RECT *rc, LPC
             HeapFree(GetProcessHeap(), 0, adv);
     } else {
         r = real(dc, x, y, opts, rc, s, n, dx);
+    }
+    return r;
+}
+
+BOOL WINAPI w9x_ExtTextOutW(HDC dc, int x, int y, UINT opts, const RECT *rc, LPCWSTR s, UINT n,
+                            const INT *dx)
+{
+    static F real;
+    BOOL r;
+    if (!real) real = (F)w9xu_real("gdi32.dll", "ExtTextOutW");
+    if ((opts & ETO_GLYPH_INDEX) && s && n) {
+        WORD buf[256], *g = n <= 256 ? buf : (WORD *)HeapAlloc(GetProcessHeap(), 0, n * sizeof(WORD));
+        if (!g)
+            return FALSE;
+        if (w9xf_chars(dc, (const WORD *)s, (int)n, g))
+            r = ext_text_out(real, dc, x, y, opts & ~ETO_GLYPH_INDEX, rc, (LPCWSTR)g, n, dx);
+        else if (w9xf_nt4_symbol(dc, (const WORD *)s, (int)n, g))
+            r = ext_text_out(real, dc, x, y, opts, rc, (LPCWSTR)g, n, dx);
+        else
+            r = ext_text_out(real, dc, x, y, opts, rc, s, n, dx);
+        if (g != buf)
+            HeapFree(GetProcessHeap(), 0, g);
+    } else {
+        r = ext_text_out(real, dc, x, y, opts, rc, s, n, dx);
     }
     if (ntext < 100 && w9xu_logging() && InterlockedIncrement(&ntext) <= 100) {
         TEXTMETRICA tm;

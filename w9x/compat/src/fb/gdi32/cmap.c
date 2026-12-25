@@ -1,0 +1,431 @@
+/* Character to glyph lookup and glyph widths without Uniscribe, for systems
+   that have no usp10.dll (plain Windows NT 4 and older, Windows 95).
+
+   TrueType: read the font's own 'cmap' table with GetFontData, and measure
+   glyphs with GetGlyphOutline. Bitmap and vector fonts have no tables; on NT
+   GetCharacterPlacementW knows their glyphs. */
+#include "w9xutil.h"
+#include "cmap.h"
+
+#define TAG(a, b, c, d) ((DWORD)(a) | (DWORD)(b) << 8 | (DWORD)(c) << 16 | (DWORD)(d) << 24)
+
+static UINT be16(const BYTE *p) { return (UINT)p[0] << 8 | p[1]; }
+static DWORD be32(const BYTE *p) { return (DWORD)be16(p) << 16 | be16(p + 2); }
+
+/* The last few character tables. A font is recognised by its content, since
+   font handles are reused: the 'head' table holds a checksum of the file. */
+#define KEY_HEAD 54
+#define KEY_CMAP 128
+#define NCACHE 8
+typedef struct {
+    BYTE key[KEY_HEAD + KEY_CMAP];
+    BYTE *data;
+    DWORD size;
+    DWORD sub;      /* offset of the chosen subtable, 0 if none is usable */
+    int symbol;
+    WORD *rev;      /* NT 3.51: the character of each glyph, made when needed */
+    WORD code[256]; /* symbol fonts: the glyph of each character code */
+    DWORD used;
+} FONTMAP;
+static FONTMAP cache[NCACHE];
+static DWORD tick;
+
+/* InterlockedExchange exists everywhere; critical sections would need an
+   initialiser that runs before the first caller. */
+static LONG lock;
+static void enter(void) { while (InterlockedExchange(&lock, 1)) Sleep(1); }
+static void leave(void) { InterlockedExchange(&lock, 0); }
+
+static UINT lookup4(const BYTE *t, DWORD len, UINT ch)
+{
+    UINT n, lo, hi, start, delta, ro, g;
+    DWORD at;
+    if (len < 16) return 0;
+    n = be16(t + 6) / 2;
+    if (!n || 16 + (DWORD)n * 8 > len) return 0;
+    for (lo = 0, hi = n; lo < hi; ) {
+        UINT mid = (lo + hi) / 2;
+        if (be16(t + 14 + mid * 2) < ch) lo = mid + 1; else hi = mid;
+    }
+    if (lo == n) return 0;
+    start = be16(t + 16 + n * 2 + lo * 2);
+    if (ch < start) return 0;
+    delta = be16(t + 16 + n * 4 + lo * 2);
+    at = 16 + n * 6 + lo * 2;
+    ro = be16(t + at);
+    if (!ro) return (ch + delta) & 0xFFFF;
+    at += ro + (ch - start) * 2;
+    if (at + 2 > len) return 0;
+    g = be16(t + at);
+    return g ? (g + delta) & 0xFFFF : 0;
+}
+
+static UINT lookup12(const BYTE *t, DWORD len, DWORD ch)
+{
+    DWORD n, lo, hi;
+    if (len < 16) return 0;
+    n = be32(t + 12);
+    if (n > (len - 16) / 12) return 0;
+    for (lo = 0, hi = n; lo < hi; ) {
+        DWORD mid = (lo + hi) / 2;
+        if (be32(t + 16 + mid * 12 + 4) < ch) lo = mid + 1; else hi = mid;
+    }
+    if (lo == n || ch < be32(t + 16 + lo * 12)) return 0;
+    return (UINT)(be32(t + 16 + lo * 12 + 8) + ch - be32(t + 16 + lo * 12)) & 0xFFFF;
+}
+
+static UINT lookup(const FONTMAP *f, UINT ch)
+{
+    const BYTE *t = f->data + f->sub;
+    DWORD len = f->size - f->sub;
+    UINT first;
+    switch (be16(t)) {
+    case 0:
+        return ch < 256 && 6 + ch < len ? t[6 + ch] : 0;
+    case 4:
+        return lookup4(t, len, ch);
+    case 6:
+        if (len < 10) return 0;
+        first = be16(t + 6);
+        if (ch < first || ch - first >= be16(t + 8) || 12 + (ch - first) * 2 > len) return 0;
+        return be16(t + 10 + (ch - first) * 2);
+    case 12:
+        return lookup12(t, len, ch);
+    }
+    return 0;
+}
+
+/* Windows Unicode first, then other Unicode tables, symbol fonts, Macintosh. */
+static void choose(FONTMAP *f)
+{
+    UINT i, n;
+    int best = 0;
+    f->sub = 0;
+    f->symbol = 0;
+    if (f->size < 4) return;
+    n = be16(f->data + 2);
+    for (i = 0; i < n && 4 + (i + 1) * 8 <= f->size; i++) {
+        const BYTE *r = f->data + 4 + i * 8;
+        UINT pid = be16(r), eid = be16(r + 2), fmt;
+        DWORD off = be32(r + 4);
+        int score = 0;
+        if (off < 4 || off > f->size - 4) continue;
+        fmt = be16(f->data + off);
+        if (fmt != 0 && fmt != 4 && fmt != 6 && fmt != 12) continue;
+        if (pid == 3 && eid == 1) score = 5;
+        else if (pid == 3 && eid == 10) score = 4;
+        else if (pid == 0 && eid != 5) score = 3;
+        else if (pid == 3 && eid == 0) score = 2;
+        else if (pid == 1 && eid == 0) score = 1;
+        if (score > best) {
+            best = score;
+            f->sub = off;
+            f->symbol = score == 2;
+        }
+    }
+    memset(f->code, 0, sizeof f->code);
+    if (f->symbol)
+        for (i = 0x20; i < 256; i++)
+            f->code[i] = (WORD)lookup(f, 0xF000 + i);
+}
+
+/* Call with the lock held. NULL when this is not a TrueType font. */
+static FONTMAP *font_map(HDC hdc)
+{
+    BYTE key[KEY_HEAD + KEY_CMAP];
+    DWORD size, part;
+    int i, old = 0;
+    FONTMAP *f;
+
+    memset(key, 0, sizeof key);
+    size = GetFontData(hdc, TAG('c', 'm', 'a', 'p'), 0, 0, 0);
+    if (size == GDI_ERROR || size < 4)
+        return 0;
+    if (GetFontData(hdc, TAG('h', 'e', 'a', 'd'), 0, key, KEY_HEAD) == GDI_ERROR)
+        return 0;
+    part = size < KEY_CMAP ? size : KEY_CMAP;
+    if (GetFontData(hdc, TAG('c', 'm', 'a', 'p'), 0, key + KEY_HEAD, part) == GDI_ERROR)
+        return 0;
+    for (i = 0; i < NCACHE; i++) {
+        f = &cache[i];
+        if (f->data && f->size == size && !memcmp(f->key, key, sizeof key)) {
+            f->used = ++tick;
+            return f;
+        }
+        if (!f->data || (cache[old].data && f->used < cache[old].used))
+            old = i;
+    }
+    f = &cache[old];
+    if (f->data) HeapFree(GetProcessHeap(), 0, f->data);
+    if (f->rev) HeapFree(GetProcessHeap(), 0, f->rev);
+    f->rev = 0;
+    f->data = (BYTE *)HeapAlloc(GetProcessHeap(), 0, size);
+    if (!f->data)
+        return 0;
+    f->size = size;
+    if (GetFontData(hdc, TAG('c', 'm', 'a', 'p'), 0, f->data, size) != size) {
+        HeapFree(GetProcessHeap(), 0, f->data);
+        f->data = 0;
+        return 0;
+    }
+    memcpy(f->key, key, sizeof key);
+    f->used = ++tick;
+    choose(f);
+    return f;
+}
+
+int w9xf_nt3(void)
+{
+    return (GetVersion() & 0x800000FF) < 4;
+}
+
+/* NT 3.51 draws and measures characters only: with a glyph index, ExtTextOut
+   draws nothing (and reports success) and GetGlyphOutline fails. Translate
+   glyphs to characters. Bitmap fonts need none, w9xf_glyphs gives their
+   characters as glyphs. A glyph that no character has, such as a ligature,
+   becomes a space. Returns 0 on other systems. */
+int w9xf_chars(HDC hdc, const WORD *g, int n, WORD *out)
+{
+    FONTMAP *f;
+    int i;
+    UINT c, k;
+    if (!w9xf_nt3())
+        return 0;
+    enter();
+    f = font_map(hdc);
+    if (f && !f->rev && f->sub) {
+        f->rev = (WORD *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, 0x10000 * sizeof(WORD));
+        if (f->rev && f->symbol) {
+            for (c = 0x20; c < 256; c++)
+                if (!f->rev[f->code[c]]) f->rev[f->code[c]] = (WORD)c;
+        } else if (f->rev) {
+            for (c = 0x20; c < 0xFFFF; c++) {
+                k = lookup(f, c);
+                if (!f->rev[k]) f->rev[k] = (WORD)c;
+            }
+        }
+        if (f->rev) f->rev[0] = 0;
+    }
+    for (i = 0; i < n; i++) {
+        out[i] = !f ? g[i] : f->rev ? f->rev[g[i]] : 0;
+        if (!out[i]) out[i] = ' ';
+    }
+    leave();
+    return 1;
+}
+
+/* NT 4 numbers the glyphs of symbol fonts (Symbol, Wingdings, Marlett) by
+   character code, while everything in Darkside uses the numbers in the font
+   file. Returns 1 when g had to be translated into out. */
+int w9xf_nt4_symbol(HDC hdc, const WORD *g, int n, WORD *out)
+{
+    FONTMAP *f;
+    int i, c, yes;
+    if ((GetVersion() & 0x800000FF) != 4 || GetTextCharset(hdc) != SYMBOL_CHARSET)
+        return 0;
+    enter();
+    f = font_map(hdc);
+    yes = f && f->symbol;
+    for (i = 0; yes && i < n; i++) {
+        out[i] = 0;
+        for (c = 0x20; g[i] && c < 256; c++)
+            if (f->code[c] == g[i]) {
+                out[i] = (WORD)c;
+                break;
+            }
+    }
+    leave();
+    return yes;
+}
+
+/* Bitmap and vector fonts, NT only. */
+typedef DWORD (WINAPI *PLACE)(HDC, LPCWSTR, int, int, LPGCP_RESULTSW, DWORD);
+static int place(HDC hdc, const WCHAR *s, int n, WORD *out)
+{
+    static PLACE p;
+    GCP_RESULTSW r;
+    if (w9xu_is9x()) return 0;
+    if (w9xf_nt3()) {       /* not implemented there; see w9xf_chars */
+        for (; n > 0; n--) *out++ = *s++;
+        return 1;
+    }
+    if (!p) p = (PLACE)w9xu_real("gdi32.dll", "GetCharacterPlacementW");
+    if (!p) return 0;
+    memset(&r, 0, sizeof r);
+    r.lStructSize = sizeof r;
+    r.lpGlyphs = (LPWSTR)out;
+    r.nGlyphs = (UINT)n;
+    out[0] = 0;
+    return p(hdc, s, n, 0, &r, 0) && r.nGlyphs == (UINT)n;
+}
+
+static UINT font_codepage(HDC hdc)
+{
+    CHARSETINFO ci;
+    int cs = GetTextCharset(hdc);
+    if (cs == OEM_CHARSET) return GetOEMCP();
+    if (cs != SYMBOL_CHARSET && TranslateCharsetInfo((DWORD *)(UINT_PTR)(UINT)cs, &ci, TCI_SRCCHARSET))
+        return ci.ciACP;
+    return CP_ACP;
+}
+
+/* NT 4's bitmap fonts claim all of 0x20-0xFF, but most of 0x7F-0x9F (dots,
+   dashes, curly quotes) is empty and drawn like the font's default
+   character, a bar. Does c look like that? */
+static int empty_slot(HDC hdc, BYTE c, const TEXTMETRICA *tm)
+{
+    enum { ROW = 16, MAXH = 64 };       /* 128 x 64 pixels are enough to compare */
+    HFONT font = (HFONT)GetCurrentObject(hdc, OBJ_FONT);
+    HDC dc;
+    HBITMAP bm;
+    HGDIOBJ oldf, oldb;
+    BYTE bits[2][ROW * MAXH];
+    char ch[2];
+    SIZE sz[2];
+    int i, same = 0;
+    if (c < 0x7F || c > 0x9F || tm->tmDefaultChar < 0x7F || tm->tmDefaultChar > 0x9F)
+        return 0;
+    if (c == tm->tmDefaultChar)
+        return 1;
+    dc = CreateCompatibleDC(0);
+    bm = CreateBitmap(ROW * 8, MAXH, 1, 1, 0);
+    if (dc && bm) {
+        oldf = SelectObject(dc, font);
+        oldb = SelectObject(dc, bm);
+        ch[0] = (char)c;
+        ch[1] = (char)tm->tmDefaultChar;
+        for (i = 0; i < 2; i++) {
+            memset(bits[i], i, sizeof bits[i]);
+            PatBlt(dc, 0, 0, ROW * 8, MAXH, WHITENESS);
+            sz[i].cx = -1 - i;
+            GetTextExtentPoint32A(dc, &ch[i], 1, &sz[i]);
+            TextOutA(dc, 8, 0, &ch[i], 1);
+            GetBitmapBits(bm, sizeof bits[i], bits[i]);
+        }
+        same = sz[0].cx == sz[1].cx && !memcmp(bits[0], bits[1], sizeof bits[0]);
+        SelectObject(dc, oldb);
+        SelectObject(dc, oldf);
+    }
+    if (bm) DeleteObject(bm);
+    if (dc) DeleteDC(dc);
+    return same;
+}
+
+/* Glyph indices for n characters; missing ones get `missing`. */
+int w9xf_glyphs(HDC hdc, const WCHAR *s, int n, WORD *out, WORD missing, int *nmissing)
+{
+    FONTMAP *f;
+    int i, miss = 0;
+    enter();
+    f = font_map(hdc);
+    if (f) {
+        for (i = 0; i < n; i++) {
+            UINT g = 0;
+            if (f->sub) {
+                g = lookup(f, s[i]);
+                if (!g && f->symbol && s[i] < 0x100)
+                    g = lookup(f, 0xF000 + s[i]);
+            }
+            if (!g) { miss++; g = missing; }
+            out[i] = (WORD)g;
+        }
+        leave();
+    } else {
+        UINT cp;
+        TEXTMETRICA tm;
+        leave();
+        if (!GetTextMetricsA(hdc, &tm) || (tm.tmPitchAndFamily & TMPF_TRUETYPE))
+            return 0;
+        cp = font_codepage(hdc);
+        for (i = 0; i < n; i++) {
+            char a[4];
+            BOOL dflt = FALSE;
+            int k = WideCharToMultiByte(cp, 0, &s[i], 1, a, sizeof a, 0, &dflt);
+            WCHAR back = 0;
+            if (k == 1)
+                MultiByteToWideChar(cp, 0, a, 1, &back, 1);
+            if (!k || dflt || (k == 1 && (back != s[i] || (BYTE)a[0] < tm.tmFirstChar ||
+                                         (BYTE)a[0] > tm.tmLastChar ||
+                                         empty_slot(hdc, (BYTE)a[0], &tm)))) {
+                miss++;
+                out[i] = missing;
+            } else if (!place(hdc, &s[i], 1, &out[i])) {
+                return 0;
+            }
+        }
+    }
+    if (nmissing) *nmissing = miss;
+    return 1;
+}
+
+/* Widths of n glyphs, as GetCharWidth32 gives for their characters. */
+int w9xf_widths(HDC hdc, const WORD *g, UINT first, int n, int *w)
+{
+    typedef DWORD (WINAPI *OUTL)(HDC, UINT, UINT, LPGLYPHMETRICS, DWORD, LPVOID, const MAT2 *);
+    typedef BOOL (WINAPI *WID)(HDC, UINT, UINT, LPINT);
+    static OUTL outl;
+    static WID wid;
+    HFONT font = (HFONT)GetCurrentObject(hdc, OBJ_FONT);
+    HDC dc;
+    HGDIOBJ old;
+    TEXTMETRICA tm;
+    int i, ok = 0;
+
+    if (!outl)
+        outl = (OUTL)w9xu_real("gdi32.dll", w9xu_is9x() ? "GetGlyphOutlineA" : "GetGlyphOutlineW");
+    /* A DC of our own: GetGlyphOutline answers in device units, and the
+       caller's DC may have a transform. */
+    dc = font && outl ? CreateCompatibleDC(0) : 0;
+    if (!dc)
+        return 0;
+    old = SelectObject(dc, font);
+    if (!GetTextMetricsA(dc, &tm))
+        goto done;
+    if (tm.tmPitchAndFamily & TMPF_TRUETYPE) {
+        MAT2 m;     /* not const: 9x rejects one in read-only memory */
+        memset(&m, 0, sizeof m);
+        m.eM11.value = m.eM22.value = 1;
+        for (i = 0; i < n; i++) {
+            GLYPHMETRICS gm;
+            WORD gi = g ? g[i] : (WORD)(first + (UINT)i);
+            WORD in = gi;
+            UINT index = w9xf_chars(dc, &in, 1, &gi) ? 0 : GGO_GLYPH_INDEX;
+            w9xf_nt4_symbol(dc, &in, 1, &gi);
+            if (outl(dc, gi, GGO_METRICS | index, &gm, 0, 0, &m) == GDI_ERROR &&
+                outl(dc, gi, GGO_NATIVE | index, &gm, 0, 0, &m) == GDI_ERROR)
+                goto done;
+            w[i] = gm.gmCellIncX;
+            if (w9xu_is9x())
+                w[i] += tm.tmOverhang;  /* imitated bold; NT has it in gmCellIncX */
+        }
+        ok = 1;
+    } else {
+        /* find the character that has this glyph */
+        WCHAR ch[256];
+        WORD gl[256];
+        int c, k = 0;
+        UINT cp = font_codepage(dc);
+        if (!wid) wid = (WID)w9xu_real("gdi32.dll", "GetCharWidth32W");
+        if (w9xu_is9x() || !wid) goto done;
+        for (c = tm.tmFirstChar; c <= tm.tmLastChar; c++) {
+            char a = (char)c;
+            if (MultiByteToWideChar(cp, MB_ERR_INVALID_CHARS, &a, 1, &ch[k], 1) == 1 &&
+                place(dc, &ch[k], 1, &gl[k]))
+                k++;
+        }
+        for (i = 0; i < n; i++) {
+            UINT gi = g ? g[i] : first + (UINT)i;
+            w[i] = tm.tmAveCharWidth;
+            for (c = 0; c < k; c++)
+                if (gl[c] == gi) {
+                    wid(dc, ch[c], ch[c], &w[i]);
+                    break;
+                }
+        }
+        ok = 1;
+    }
+done:
+    SelectObject(dc, old);
+    DeleteDC(dc);
+    return ok;
+}

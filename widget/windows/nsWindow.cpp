@@ -1518,6 +1518,35 @@ nsWindow::GetFallbackScrollSnapshot(const RECT& aRequiredClip)
  *
  **************************************************************/
 
+// Darkside: on NT 4 our first window started out inactive: the splash screen,
+// on a thread of its own, has the foreground, and when it closes the desktop
+// gets it, and the keyboard. Take the foreground for the window, but only from
+// the splash screen or the shell, not from another program the user has turned
+// to meanwhile.
+static void
+TakeForegroundOnNT4(HWND aWnd)
+{
+  static bool sDone = false;
+  if (sDone) {
+    return;
+  }
+  sDone = true;
+  DWORD version = ::GetVersion();
+  if ((version & 0x80000000) || LOBYTE(version) >= 5) {
+    return;
+  }
+  HWND foreground = ::GetForegroundWindow();
+  if (foreground) {
+    DWORD owner = 0, shell = 0;
+    ::GetWindowThreadProcessId(foreground, &owner);
+    ::GetWindowThreadProcessId(::FindWindowW(L"Progman", nullptr), &shell);
+    if (owner != ::GetCurrentProcessId() && (!shell || owner != shell)) {
+      return;
+    }
+  }
+  ::SetForegroundWindow(aWnd);
+}
+
 NS_IMETHODIMP nsWindow::Show(bool bState)
 {
   if (mWindowType == eWindowType_popup) {
@@ -1579,6 +1608,7 @@ NS_IMETHODIMP nsWindow::Show(bool bState)
             break;
           case nsSizeMode_Maximized :
             ::ShowWindow(mWnd, SW_SHOWMAXIMIZED);
+            TakeForegroundOnNT4(mWnd);
             break;
           case nsSizeMode_Minimized :
             ::ShowWindow(mWnd, SW_SHOWMINIMIZED);
@@ -1586,6 +1616,7 @@ NS_IMETHODIMP nsWindow::Show(bool bState)
           default:
             if (CanTakeFocus()) {
               ::ShowWindow(mWnd, SW_SHOWNORMAL);
+              TakeForegroundOnNT4(mWnd);
             } else {
               ::ShowWindow(mWnd, SW_SHOWNOACTIVATE);
               GetAttention(2);
@@ -7486,12 +7517,13 @@ nsWindow::GetAccessible()
 
 void nsWindow::SetWindowTranslucencyInner(nsTransparencyMode aMode)
 {
-  // Darkside: Windows 9x has no layered windows (UpdateLayeredWindow is a
-  // stub there), so a see-through window is never drawn at all: add-on
-  // install balloons and other arrow panels were invisible. Keep such
-  // windows opaque; the themes draw arrow panels as plain boxes.
-  static const bool sIsWin9x = (::GetVersion() & 0x80000000) != 0;
-  if (sIsWin9x && aMode == eTransparencyTransparent)
+  // Darkside: Windows 9x and NT 4 have no layered windows (they came with
+  // Windows 2000; UpdateLayeredWindow is a stub before), so a see-through
+  // window is never drawn at all: add-on install balloons and other arrow
+  // panels were invisible. Keep such windows opaque; the themes draw arrow
+  // panels as plain boxes.
+  static const bool sNoLayeredWindows = LOBYTE(::GetVersion()) < 5;
+  if (sNoLayeredWindows && aMode == eTransparencyTransparent)
     aMode = eTransparencyOpaque;
 
   if (aMode == mTransparencyMode)

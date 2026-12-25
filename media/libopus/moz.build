@@ -97,6 +97,10 @@ if CONFIG['CPU_ARCH'] in ('x86', 'x86_64'):
     if not CONFIG['MOZ_SAMPLE_TYPE_FLOAT32']:
         SOURCES += silk_sources_fixed_sse4_1
     for f in SOURCES:
+        # These two hold the dispatch tables and, inlined from headers, the plain
+        # C fallbacks. With SSE flags the compiler uses SSE in the fallbacks.
+        if f in ('celt/x86/x86_celt_map.c', 'silk/x86/x86_silk_map.c'):
+            continue
         if f in celt_sources_sse:
             SOURCES[f].flags += CONFIG['SSE_FLAGS']
         if f in celt_sources_sse2:

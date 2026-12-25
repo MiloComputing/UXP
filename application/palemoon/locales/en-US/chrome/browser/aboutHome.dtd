@@ -25,7 +25,7 @@
 <!ENTITY abouthome.syncButton.label      "&syncBrand.shortName.label;">
 #endif
 <!-- Darkside Start Page: suite launcher and portal boxes -->
-<!ENTITY abouthome.tagline "internet suite for Windows 98 and Me">
+<!ENTITY abouthome.tagline "internet suite for Windows 95, 98, Me and NT">
 <!ENTITY abouthome.searchWeb.label "Search the Web">
 <!ENTITY abouthome.mailButton.label "Mail &amp; Newsgroups">
 <!ENTITY abouthome.composerButton.label "Composer">

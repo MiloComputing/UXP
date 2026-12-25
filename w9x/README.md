@@ -1,9 +1,9 @@
-# New Moon for Windows 9x (no KernelEx)
+# New Moon for Windows 9x, NT 3.51 and NT 4.0 (no KernelEx)
 
 Experimental MinGW-w64 build of New Moon (roytam1's UXP `custom` branch) that
-runs natively on Windows 98/Me without KernelEx.
+runs natively on Windows 98/Me and NT 4.0 (SP6a) without KernelEx.
 
-## Status (tested on Windows Me and Windows 98 SE in QEMU)
+## Status (tested on Windows Me, Windows 98 SE and NT 4.0 SP6a in QEMU)
 
 Working:
 
@@ -22,8 +22,14 @@ Known limits:
   Windows 98 is untested.
 - On Windows 98, Darkside can't open threads other than its own (no
   `OpenThread`), so the hang profiler doesn't sample other threads there.
-- The code is compiled for Pentium III (SSE). A Pentium II, K6 or older CPU
-  needs a rebuild with `-march=pentium2` in `mozconfig` (untested).
+- Windows 95 (OSR 2) and NT 3.51 (SP5) support is new and has had little
+  testing. Both need `msvcrt.dll` 5.0 or later (or NT 4 SP6a's), which they
+  don't come with. See `NOTES.md`.
+- NT 4.0 needs SP6a, but not IE 4. It was tested in a VM only; printing was not
+  tested there. See `NOTES.md`.
+- The code is compiled for Pentium II, because NT 4.0 doesn't enable SSE. Media
+  code uses SSE where the system supports it. Without SSE2 the optimizing
+  JavaScript compiler (Ion) is off, so scripts are slower.
 - No CJK glyphs unless a CJK TrueType font is installed (Me ships none).
 - Bitmap fonts (MS Sans Serif, MS Serif, ...) are hidden from web content and
   mapped to TrueType equivalents, because 9x can't draw glyph indices with them.
@@ -39,9 +45,10 @@ Known limits:
   `apis.txt` lists them; fallbacks live in `src/fb/<dll>/`. Build with
   `compat/build.sh` (output in `compat/out/lib`). `me_imports.py` checks
   built binaries against Windows Me's exports (`me-exports.json`), or with
-  `--98se` against Windows 98 SE's (`98se-exports.json`).
+  `--98se`, `--95`, `--nt4` or `--nt351` against those of 98 SE, 95 OSR 2,
+  NT 4.0 SP6a or NT 3.51.
   Set `W9XCOMPAT_LOG=1` to log every resolved fallback to `w9xcompat.log`;
-  crashes on 9x are written to `C:\w9xcrash.txt` (`tools/symcrash.py`
+  crashes on 9x and NT 4 are written to `C:\w9xcrash.txt` (`tools/symcrash.py`
   symbolizes them).
 - `toolchain/` - compiler wrappers (POSIX-thread MinGW-w64 GCC 13, adds the
   w9xcompat library path at link time), a windres wrapper, and
@@ -58,7 +65,8 @@ Known limits:
 2. `compat/build.sh`
 3. `cp w9x/mozconfig .mozconfig && ./mach build && ./mach package`
 4. `w9x/installer/make-installer.sh <objdir> <unicows.dll> <outdir>` builds the
-   setup program (ANSI NSIS, runs on 9x) and a zip.
+   setup program (ANSI NSIS, runs on 9x) and a zip. `CC` names the MinGW
+   compiler for its plug-in (default `i686-w64-mingw32-gcc`).
 5. For a hand-made copy, put `unicows.dll` (Microsoft Layer for Unicode redistributable) next to
    `palemoon.exe`.
 
@@ -70,7 +78,9 @@ Known limits:
   exceptions on the loading thread; `LoadLibrary*` restore the control word.
 - `LockFileEx`/`UnlockFileEx` emulated with `LockFile` (SQLite needs them).
 - The 9x CryptoAPI rejects `CRYPT_SILENT` (Places uses it for bookmark GUIDs).
-- World transforms emulated with `MM_ANISOTROPIC`; `AddFontMemResourceEx`
+- World transforms emulated with `MM_ANISOTROPIC` (scaling only). Rotated,
+  slanted and mirrored text is drawn from glyph outlines instead
+  (`cairo-win32-font.c`, `SkFontHost_win.cpp`); `AddFontMemResourceEx`
   through a temporary font file.
 
 The TryEnterCriticalSection fallback and some kernel32 fixes are adapted from

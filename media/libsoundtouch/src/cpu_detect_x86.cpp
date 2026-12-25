@@ -33,6 +33,7 @@
 ////////////////////////////////////////////////////////////////////////////////
 
 #include "cpu_detect.h"
+#include "mozilla/OSSavesSSE.h"
 #include "STTypes.h"
 
 
@@ -115,6 +116,8 @@ uint detectCPUextensions(void)
     // Compatible with GCC but no cpuid.h.
     return 0;
 #endif
+
+    if (!MozOSSavesSSE()) res &= ~(SUPPORT_SSE | SUPPORT_SSE2);
 
     return res & ~_dwDisabledISA;
 
