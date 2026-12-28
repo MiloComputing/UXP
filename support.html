@@ -3,21 +3,21 @@
 <head>
 <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
 <title>Support - Darkside</title>
-<meta name="description" content="Darkside: a free internet suite for Windows 98 and Windows Me, in the style of Netscape 7 and the Mozilla Suite.">
+<meta name="description" content="Darkside: a free internet suite for Windows 95, 98, Me and NT, in the style of Netscape 7 and the Mozilla Suite.">
 <link rel="stylesheet" type="text/css" href="style.css">
 <link rel="icon" href="favicon.ico">
 <link rel="alternate" type="application/rss+xml" title="Darkside News" href="news.rss">
 </head>
 <body>
 <div id="page">
-<a href="index.html"><img id="masthead" src="images/masthead.png" width="760" height="100" alt="Darkside: internet suite for Windows 98 and Me"></a>
+<a href="index.html"><img id="masthead" src="images/masthead.png" width="760" height="100" alt="Darkside: internet suite for Windows 95, 98, Me and NT"></a>
 <div id="nav"><a href="index.html">Home</a><a href="features.html">Features</a><a href="screenshots.html">Screenshots</a><a href="download.html">Download</a><a href="releases.html">Release Notes</a><a href="support.html" class="here">Support</a><a href="buttons.html">Buttons</a><a href="about.html">About</a></div>
 <div id="columns">
 <div id="sidebar">
 <a class="dlbox" href="download.html"><img src="images/download.png" width="168" height="50" alt="Download Darkside 35"></a>
 <div class="sbox"><h3>Latest Release</h3><div class="in">
-<b>Darkside 35.0.0</b><br>
-<span class="small">December 22, 2026</span><br>
+<b>Darkside 35.1.1</b><br>
+<span class="small">December 29, 2026</span><br>
 <a href="releases.html#r35">What's new</a> &middot; <a href="download.html">Download</a>
 </div></div>
 <div class="sbox"><h3>The Suite</h3><div class="in"><ul>
@@ -50,6 +50,10 @@
 Darkside window. This page covers common questions and how to report a problem.</p>
 
 <h2><a name="faq">Frequent questions</a></h2>
+<h3>Windows 95 or NT 3.51 says MSVCRT.DLL is missing</h3>
+<p>Those two don't come with it. Install Microsoft's Visual C++ 6.0 run-time files
+(<code>VCREDIST.EXE</code>), or copy <code>MSVCRT.DLL</code> version 5.0 or later next to
+<code>darkside.exe</code>. The one on the Windows 95 CD is too old.</p>
 <h3>Do I need KernelEx?</h3>
 <p>No. Darkside brings its own compatibility layer. If KernelEx is installed, leave it
 turned off for <code>darkside.exe</code>.</p>
@@ -57,7 +61,8 @@ turned off for <code>darkside.exe</code>.</p>
 <p>The first start creates your profile and prepares its caches. Later starts are much
 quicker, and Quick Launch makes windows open almost at once.</p>
 <h3>Where is my profile?</h3>
-<p>On Windows 98 and Me, in <code>C:\WINDOWS\Application Data\Darkside</code>. Darkside does not
+<p>On Windows 95, 98 and Me, in <code>C:\WINDOWS\Application Data\Darkside</code>; on Windows NT,
+in the Application Data folder of your user profile. Darkside does not
 share a profile with Pale Moon or New Moon.</p>
 <h3>Can I use Pale Moon themes and add-ons?</h3>
 <p>Many work. Get them from <a href="https://addons.palemoon.org/">addons.palemoon.org</a>
@@ -79,6 +84,8 @@ from Pale Moon and can't be used without a server you run yourself.</p>
 <ul class="plain">
 <li>Heavy sites are slow on 9x-era hardware, and with 128 MB of memory much of the time goes to the swap file.</li>
 <li>On Windows 98 the hang profiler can only sample the main thread.</li>
+<li>Support for Windows 95 and NT 3.51 is new and has had little testing.</li>
+<li>On Windows NT 4.0 with a Pentium 4 or newer, scripts run slower than on 98 or Me (NT 4.0 doesn't support SSE2).</li>
 </ul>
 
 <h2><a name="report">Reporting a problem</a></h2>
@@ -102,7 +109,7 @@ first. Then open an issue on <a href="https://github.com/MiloComputing/UXP/issue
 <div class="buttons">
 <a href="buttons.html"><img src="buttons/darkside-best-88x31.gif" width="88" height="31" alt="Best viewed with Darkside"></a>
 <a href="download.html"><img src="buttons/darkside-88x31.gif" width="88" height="31" alt="Darkside: get it free"></a>
-<a href="download.html"><img src="buttons/darkside-win9x-88x31.gif" width="88" height="31" alt="Darkside for Windows 98 and Me"></a>
+<a href="download.html"><img src="buttons/darkside-win9x-88x31.gif" width="88" height="31" alt="Darkside for Windows 9x and NT"></a>
 </div>
 &copy; 2026 <a href="../">Milo Software</a>. Darkside is free software under the Mozilla Public License 2.0 and other free licenses (<a href="about.html#credits">credits</a>).<br>
 Darkside is an independent project, not affiliated with Netscape, Mozilla, Moonchild Productions or Microsoft.

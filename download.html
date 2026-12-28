@@ -3,21 +3,21 @@
 <head>
 <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
 <title>Download - Darkside</title>
-<meta name="description" content="Darkside: a free internet suite for Windows 98 and Windows Me, in the style of Netscape 7 and the Mozilla Suite.">
+<meta name="description" content="Darkside: a free internet suite for Windows 95, 98, Me and NT, in the style of Netscape 7 and the Mozilla Suite.">
 <link rel="stylesheet" type="text/css" href="style.css">
 <link rel="icon" href="favicon.ico">
 <link rel="alternate" type="application/rss+xml" title="Darkside News" href="news.rss">
 </head>
 <body>
 <div id="page">
-<a href="index.html"><img id="masthead" src="images/masthead.png" width="760" height="100" alt="Darkside: internet suite for Windows 98 and Me"></a>
+<a href="index.html"><img id="masthead" src="images/masthead.png" width="760" height="100" alt="Darkside: internet suite for Windows 95, 98, Me and NT"></a>
 <div id="nav"><a href="index.html">Home</a><a href="features.html">Features</a><a href="screenshots.html">Screenshots</a><a href="download.html" class="here">Download</a><a href="releases.html">Release Notes</a><a href="support.html">Support</a><a href="buttons.html">Buttons</a><a href="about.html">About</a></div>
 <div id="columns">
 <div id="sidebar">
 <a class="dlbox" href="download.html"><img src="images/download.png" width="168" height="50" alt="Download Darkside 35"></a>
 <div class="sbox"><h3>Latest Release</h3><div class="in">
-<b>Darkside 35.0.0</b><br>
-<span class="small">December 22, 2026</span><br>
+<b>Darkside 35.1.1</b><br>
+<span class="small">December 29, 2026</span><br>
 <a href="releases.html#r35">What's new</a> &middot; <a href="download.html">Download</a>
 </div></div>
 <div class="sbox"><h3>The Suite</h3><div class="in"><ul>
@@ -47,21 +47,25 @@
 
 <h1>Download Darkside</h1>
 <div class="bigdl">
-<span class="ver">Darkside 35.0.0</span><br>
-<span class="meta">Released December 22, 2026 &middot; Windows 98 SE, Windows Me and later &middot; Free</span><br><br>
-<a href="https://github.com/MiloComputing/UXP/releases/download/darkside-35.0.0/darkside-35.0.0-setup.exe">Download the installer</a> <span class="meta">(darkside-35.0.0-setup.exe, 46.7 MB)</span><br>
-<a href="https://github.com/MiloComputing/UXP/releases/download/darkside-35.0.0/darkside-35.0.0.zip">Download the portable copy</a> <span class="meta">(darkside-35.0.0.zip, 59.5 MB)</span>
+<span class="ver">Darkside 35.1.1</span><br>
+<span class="meta">Released December 29, 2026 &middot; Windows 95, 98, Me, NT 3.51, NT 4.0 and later &middot; Free</span><br><br>
+<a href="https://github.com/MiloComputing/UXP/releases/download/darkside-35.1.1/darkside-35.1.1-setup.exe">Download the installer</a> <span class="meta">(darkside-35.1.1-setup.exe, 46.8 MB)</span><br>
+<a href="https://github.com/MiloComputing/UXP/releases/download/darkside-35.1.1/darkside-35.1.1.zip">Download the portable copy</a> <span class="meta">(darkside-35.1.1.zip, 59.7 MB)</span>
 </div>
-<p>This is the first full release of Darkside. See the
-<a href="releases.html#r35">release notes</a> for what's new.</p>
+<p>Darkside 35.1.1 adds Windows 95 and Windows NT. See the
+<a href="releases.html#r351">release notes</a> for what's new.</p>
 
 <h2>Installing</h2>
 <ol>
-<li>Download <code>darkside-35.0.0-setup.exe</code> and run it.</li>
+<li>Download <code>darkside-35.1.1-setup.exe</code> and run it.</li>
 <li>Choose a folder (normally <code>C:\Program Files\Darkside</code>) and whether to turn on Quick Launch.</li>
 <li>Darkside starts when setup finishes. The first start sets up your profile and takes a while; the splash screen stays up until the Navigator window appears.</li>
 </ol>
-<p>Darkside 35.0.0 installs over any test build and keeps your bookmarks, mail and settings.</p>
+<p>Darkside 35.1.1 installs over 35.0.0 or any test build and keeps your bookmarks, mail and settings.</p>
+<p><b>Windows 95 and NT 3.51</b> also need <code>MSVCRT.DLL</code>, which they don't come with. It is part of
+Microsoft's Visual C++ 6.0 run-time files (<code>VCREDIST.EXE</code>), and many other programs install it too.
+Setup checks for it. <b>On Windows NT</b>, run setup as an administrator; the shortcuts are then made for all
+users. Install Service Pack 5 on NT 3.51 and Service Pack 6a on NT 4.0 first.</p>
 
 <h2>Portable copy</h2>
 <p>The zip holds the same suite, unpacked. Extract it anywhere, including a removable
@@ -69,21 +73,21 @@ drive, and run <code>darkside.exe</code>. Keep <code>unicows.dll</code> next to 
 
 <h2>Checking your download</h2>
 <p>These are the SHA-256 checksums of the files:</p>
-<pre>9ea27b0fe4b7cf62ac07bb50dcbd7e6d200ce26da1879b74f699d9b8f08cc636  darkside-35.0.0-setup.exe
-f85e98816e8765a8eb6a137140161d0bb0edd696c14bcf8ddbadb6964b033713  darkside-35.0.0.zip</pre>
+<pre>db84dab08be5548621253ef811bfb748345a623bc70077abee0fc6c933bf5e00  darkside-35.1.1-setup.exe
+89abdb3911f2a849e38d9e0037951c98128b450556eb7a472af5a6b53c39c892  darkside-35.1.1.zip</pre>
 
 <h2>System requirements</h2>
 <table class="data">
 <tr><th style="width:150px">Item</th><th>Requirement</th></tr>
-<tr><td>Windows</td><td>98 Second Edition or Me. Windows 2000, XP and later also work. The first edition of Windows 98 is untested.</td></tr>
-<tr class="alt"><td>Processor</td><td>Pentium III or newer (the build uses SSE)</td></tr>
+<tr><td>Windows</td><td>95 OSR 2, 98 Second Edition, Me, NT 3.51 with Service Pack 5 or NT 4.0 with Service Pack 6a. Windows 2000, XP and later also work. Windows 95 before OSR 2, NT 3.51 before Service Pack 5 and the first edition of Windows 98 are untested. NT 3.5 and earlier are not supported.</td></tr>
+<tr class="alt"><td>Processor</td><td>Pentium II or newer</td></tr>
 <tr><td>Memory</td><td>128 MB minimum, 256 MB recommended</td></tr>
 <tr class="alt"><td>Disk space</td><td>About 140 MB</td></tr>
-<tr><td>Extras</td><td>None. KernelEx is not needed and is best left off for Darkside.</td></tr>
+<tr><td>Extras</td><td>Windows 95 and NT 3.51: <code>MSVCRT.DLL</code> from the Visual C++ 6.0 run-time files. Otherwise none. KernelEx is not needed and is best left off for Darkside.</td></tr>
 </table>
 
 <h2>Older builds and source code</h2>
-<p>The test builds that led up to 35.0.0 are on <a href="https://github.com/MiloComputing/UXP/releases">GitHub</a>. The source
+<p>Darkside 35.0.0 and the test builds that led up to it are on <a href="https://github.com/MiloComputing/UXP/releases">GitHub</a>. The source
 code is on <a href="https://github.com/MiloComputing/UXP/tree/darkside">GitHub</a>.</p>
 
 </div>
@@ -92,7 +96,7 @@ code is on <a href="https://github.com/MiloComputing/UXP/tree/darkside">GitHub</
 <div class="buttons">
 <a href="buttons.html"><img src="buttons/darkside-best-88x31.gif" width="88" height="31" alt="Best viewed with Darkside"></a>
 <a href="download.html"><img src="buttons/darkside-88x31.gif" width="88" height="31" alt="Darkside: get it free"></a>
-<a href="download.html"><img src="buttons/darkside-win9x-88x31.gif" width="88" height="31" alt="Darkside for Windows 98 and Me"></a>
+<a href="download.html"><img src="buttons/darkside-win9x-88x31.gif" width="88" height="31" alt="Darkside for Windows 9x and NT"></a>
 </div>
 &copy; 2026 <a href="../">Milo Software</a>. Darkside is free software under the Mozilla Public License 2.0 and other free licenses (<a href="about.html#credits">credits</a>).<br>
 Darkside is an independent project, not affiliated with Netscape, Mozilla, Moonchild Productions or Microsoft.

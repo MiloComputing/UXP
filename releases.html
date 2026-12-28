@@ -3,21 +3,21 @@
 <head>
 <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
 <title>Release Notes - Darkside</title>
-<meta name="description" content="Darkside: a free internet suite for Windows 98 and Windows Me, in the style of Netscape 7 and the Mozilla Suite.">
+<meta name="description" content="Darkside: a free internet suite for Windows 95, 98, Me and NT, in the style of Netscape 7 and the Mozilla Suite.">
 <link rel="stylesheet" type="text/css" href="style.css">
 <link rel="icon" href="favicon.ico">
 <link rel="alternate" type="application/rss+xml" title="Darkside News" href="news.rss">
 </head>
 <body>
 <div id="page">
-<a href="index.html"><img id="masthead" src="images/masthead.png" width="760" height="100" alt="Darkside: internet suite for Windows 98 and Me"></a>
+<a href="index.html"><img id="masthead" src="images/masthead.png" width="760" height="100" alt="Darkside: internet suite for Windows 95, 98, Me and NT"></a>
 <div id="nav"><a href="index.html">Home</a><a href="features.html">Features</a><a href="screenshots.html">Screenshots</a><a href="download.html">Download</a><a href="releases.html" class="here">Release Notes</a><a href="support.html">Support</a><a href="buttons.html">Buttons</a><a href="about.html">About</a></div>
 <div id="columns">
 <div id="sidebar">
 <a class="dlbox" href="download.html"><img src="images/download.png" width="168" height="50" alt="Download Darkside 35"></a>
 <div class="sbox"><h3>Latest Release</h3><div class="in">
-<b>Darkside 35.0.0</b><br>
-<span class="small">December 22, 2026</span><br>
+<b>Darkside 35.1.1</b><br>
+<span class="small">December 29, 2026</span><br>
 <a href="releases.html#r35">What's new</a> &middot; <a href="download.html">Download</a>
 </div></div>
 <div class="sbox"><h3>The Suite</h3><div class="in"><ul>
@@ -49,6 +49,29 @@
 <p>What changed in each Darkside release. Downloads for the current release are on the
 <a href="download.html">download page</a>; the test builds are on
 <a href="https://github.com/MiloComputing/UXP/releases">GitHub</a>.</p>
+
+<h2><a name="r351">Darkside 35.1.1</a> <span class="small">December 29, 2026</span></h2>
+<p>Darkside now runs on Windows 95 and Windows NT as well as on 98 and Me. The version number
+now follows Pale Moon's, so add-ons made for Pale Moon 35.1 install.</p>
+<h3>New</h3>
+<ul class="plain">
+<li><b>Windows 95 (OSR 2), Windows NT 3.51 (Service Pack 5) and Windows NT 4.0 (Service Pack 6a)</b>, contributed by GenSayer. Windows 95 and NT 3.51 need <code>MSVCRT.DLL</code> from Microsoft's Visual C++ 6.0 run-time files; setup checks for it. On NT, setup and Set as Default Browser need an administrator and apply to all users, and NT 3.51 gets a Program Manager group.</li>
+<li><b>The Classic theme is the default on Windows 95 and NT 3.51</b>, where it fits the rest of the system better. Modern stays the default elsewhere.</li>
+<li><b>Version 35.1.1</b>, matching Pale Moon, so add-ons that need Pale Moon 35.1 install.</li>
+</ul>
+<h3>Fixes</h3>
+<ul class="plain">
+<li><b>Rotated, slanted and mirrored text</b>, on pages and in canvas drawings, showed up as black boxes on Windows 98 and Me.</li>
+<li><b>Ogg Theora video</b> could crash Darkside on Windows 98 and Me.</li>
+<li>Web fonts on a page no longer scramble other text on Windows 98.</li>
+<li>Text lines up with the page on displays set to a non-square DPI.</li>
+<li>UXP fixes from roytam1's tree through December 24.</li>
+</ul>
+<h3>Changes</h3>
+<ul class="plain">
+<li>Darkside is now compiled for the Pentium II, so it also runs on Pentium II and Celeron processors, which lack SSE. It still uses SSE and SSE2 where the processor and Windows support them.</li>
+<li>LICENSE.TXT now includes the GNU General Public License version 2.</li>
+</ul>
 
 <h2><a name="r35">Darkside 35.0.0</a> <span class="small">December 22, 2026</span></h2>
 <p>The first full release of Darkside, after twenty test builds. It runs natively on
@@ -101,6 +124,8 @@ Windows 98 Second Edition and Windows Me, without KernelEx, and installs over an
 <h2>Known issues</h2>
 <ul class="plain">
 <li>Heavy sites are slow on hardware of the 9x era.</li>
+<li>Support for Windows 95 and NT 3.51 is new and has had little testing. NT 3.5 and earlier are not supported.</li>
+<li>On Windows NT 4.0 with a Pentium 4 or newer, scripts run slower than on 98 or Me, because NT 4.0 doesn't support SSE2.</li>
 <li>The first edition of Windows 98 is untested.</li>
 </ul>
 <p>More on the <a href="support.html#issues">support page</a>.</p>
@@ -111,7 +136,7 @@ Windows 98 Second Edition and Windows Me, without KernelEx, and installs over an
 <div class="buttons">
 <a href="buttons.html"><img src="buttons/darkside-best-88x31.gif" width="88" height="31" alt="Best viewed with Darkside"></a>
 <a href="download.html"><img src="buttons/darkside-88x31.gif" width="88" height="31" alt="Darkside: get it free"></a>
-<a href="download.html"><img src="buttons/darkside-win9x-88x31.gif" width="88" height="31" alt="Darkside for Windows 98 and Me"></a>
+<a href="download.html"><img src="buttons/darkside-win9x-88x31.gif" width="88" height="31" alt="Darkside for Windows 9x and NT"></a>
 </div>
 &copy; 2026 <a href="../">Milo Software</a>. Darkside is free software under the Mozilla Public License 2.0 and other free licenses (<a href="about.html#credits">credits</a>).<br>
 Darkside is an independent project, not affiliated with Netscape, Mozilla, Moonchild Productions or Microsoft.
