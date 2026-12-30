@@ -76,6 +76,17 @@ lacks `_lock`, `_unlock` and `__lc_codepage`. Users install it with the Visual C
 `vcredist.exe`. Setup looks for the functions, not the version: NT 4 SP6a's 4.20 has
 them. Tried: 6.00.8397 on 95, 6.10.8924 on NT 3.51.
 
+### ClearType on 98 and Me (Revolutions Pack)
+
+Revolutions Pack turns on ClearType in GDI with Microsoft Reader's rasterizer
+(`ctras.dll`). GDI then draws glyphs wider than `GetGlyphOutline` and Uniscribe
+measure them (14 px Arial: m 13 instead of 11, W 15 instead of 13), so text placed by
+those widths runs together. Only character measurements (`GetTextExtentPoint32`,
+`GetCharABCWidths`) give the ClearType widths. With smoothing on and the type set to
+ClearType, `GetCharWidthI` and `GetTextExtentPointI` measure each glyph through its
+character (`w9xf_ct_widths` in `gdi32/cmap.c`); a glyph without one keeps its outline
+width. `SPI_GETFONTSMOOTHINGTYPE` gives 2 there but returns FALSE.
+
 ### Random numbers on NT 3.51
 
 HTTPS keys depend on them. `random.c` hashes (SHA-256) cycle counter readings around
