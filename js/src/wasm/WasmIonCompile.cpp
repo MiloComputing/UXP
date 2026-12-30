@@ -650,8 +650,9 @@ class FunctionCompiler
 
     void addInterruptCheck()
     {
-        // We rely on signal handlers for interrupts on Asm.JS/Wasm
-        MOZ_RELEASE_ASSERT(wasm::HaveSignalHandlers());
+        // We rely on signal handlers for interrupts on Asm.JS/Wasm. Without
+        // them, CodeGenerator::generateBody() adds the checks.
+        MOZ_RELEASE_ASSERT(wasm::HaveFaultHandling());
     }
 
     /***************************************************************** Calls */

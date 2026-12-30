@@ -344,6 +344,7 @@ Section "Uninstall"
     RMDir /r "$INSTDIR"
   ${If} $OldShell == "3"
     !insertmacro Progman '[DeleteGroup("${APPNAME}",1)]'
+    BringToFront ; Program Manager covered the last page
   ${Else}
     Delete "$DESKTOP\${APPNAME}.lnk"
     RMDir /r "$SMPROGRAMS\${APPNAME}"

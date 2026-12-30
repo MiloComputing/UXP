@@ -589,7 +589,7 @@ Instance::callExport(JSContext* cx, uint32_t funcIndex, CallArgs args)
 
         // Call the per-exported-function trampoline created by GenerateEntry.
         auto funcPtr = JS_DATA_TO_FUNC_PTR(ExportFuncPtr, codeBase() + func.entryOffset());
-        if (!CALL_GENERATED_2(funcPtr, exportArgs.begin(), &tlsData_))
+        if (!CallExportWithFaultHandling(funcPtr, exportArgs.begin(), &tlsData_))
             return false;
     }
 

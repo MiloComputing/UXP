@@ -28,9 +28,11 @@ Known limits:
   don't come with. See `NOTES.md`.
 - NT 4.0 needs SP6a, but not IE 4. It was tested in a VM only; printing was not
   tested there. See `NOTES.md`.
-- The code is compiled for Pentium II, because NT 4.0 doesn't enable SSE. Media
-  code uses SSE where the system supports it. Without SSE2 the optimizing
-  JavaScript compiler (Ion) is off, so scripts are slower.
+- The code is compiled for Pentium II, because Windows 95 and NT before 5.0 don't
+  support SSE by themselves. Media code uses SSE where the system supports it, or
+  where a driver adds the support (tested at start-up, see `NOTES.md`). Without
+  SSE2 the optimizing JavaScript compiler (Ion) is off, so scripts are slower, and
+  WebAssembly is off.
 - No CJK glyphs unless a CJK TrueType font is installed (Me ships none).
 - Bitmap fonts (MS Sans Serif, MS Serif, ...) are hidden from web content and
   mapped to TrueType equivalents, because 9x can't draw glyph indices with them.

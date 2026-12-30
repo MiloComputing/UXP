@@ -1208,11 +1208,12 @@ MacroAssembler::truncateFloat32ToInt64(Address src, Address dest, Register temp)
 
     reserveStack(2 * sizeof(int32_t));
 
-    // Set conversion to truncation.
+    // Set conversion to truncation. Keep the precision at extended: some emulators
+    // (QEMU) also apply it when loading.
     fnstcw(Operand(esp, 0));
     load32(Operand(esp, 0), temp);
     andl(Imm32(~0xFF00), temp);
-    orl(Imm32(0xCFF), temp);
+    orl(Imm32(0xFFF), temp);
     store32(temp, Address(esp, sizeof(int32_t)));
     fldcw(Operand(esp, sizeof(int32_t)));
 
@@ -1241,11 +1242,12 @@ MacroAssembler::truncateDoubleToInt64(Address src, Address dest, Register temp)
 
     reserveStack(2*sizeof(int32_t));
 
-    // Set conversion to truncation.
+    // Set conversion to truncation. Keep the precision at extended: some emulators
+    // (QEMU) also apply it when loading.
     fnstcw(Operand(esp, 0));
     load32(Operand(esp, 0), temp);
     andl(Imm32(~0xFF00), temp);
-    orl(Imm32(0xCFF), temp);
+    orl(Imm32(0xFFF), temp);
     store32(temp, Address(esp, 1*sizeof(int32_t)));
     fldcw(Operand(esp, 1*sizeof(int32_t)));
 

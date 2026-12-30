@@ -57,7 +57,7 @@ wasm::HasCompilerSupport(ExclusiveContext* cx)
     if (!cx->jitSupportsUnalignedAccesses())
         return false;
 
-    if (!wasm::HaveSignalHandlers())
+    if (!wasm::HaveFaultHandling())
         return false;
 
 #if defined(JS_CODEGEN_ARM)

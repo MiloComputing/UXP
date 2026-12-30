@@ -213,7 +213,7 @@ static INLINE int x86_simd_caps(void) {
   flags |= FEATURE_SET(reg_ecx, SSSE3) ? HAS_SSSE3 : 0;
   flags |= FEATURE_SET(reg_ecx, SSE4_1) ? HAS_SSE4_1 : 0;
 
-  if (FEATURE_SET(reg_ecx, AVX)) {
+  if (FEATURE_SET(reg_ecx, AVX) && MozOSSavesAVX()) {
     // Check for OS-support of YMM state. Necessary for AVX and AVX2.
     if ((xgetbv() & 0x6) == 0x6) {
       flags |= HAS_AVX;
@@ -223,7 +223,9 @@ static INLINE int x86_simd_caps(void) {
         flags |= FEATURE_SET(reg_ebx, AVX2) ? HAS_AVX2 : 0;
         if (FEATURE_SET(reg_ebx, AVX512)) {
           // Check for OS-support of ZMM and YMM state. Necessary for AVX-512.
-          if ((xgetbv() & 0xe6) == 0xe6) flags |= HAS_AVX512;
+          // The browser's test of older systems doesn't cover the ZMM registers.
+          if ((xgetbv() & 0xe6) == 0xe6 && MozOSAlwaysSavesAVX())
+            flags |= HAS_AVX512;
         }
       }
     }

@@ -51,6 +51,8 @@ init_simd(void)
   simd_support = jpeg_simd_cpu_support();
   if (!MozOSSavesSSE())
     simd_support &= JSIMD_MMX | JSIMD_3DNOW;
+  if (!MozOSSavesAVX())
+    simd_support &= ~JSIMD_AVX2;
 
 #ifndef NO_GETENV
   /* Force different settings through environment variables */

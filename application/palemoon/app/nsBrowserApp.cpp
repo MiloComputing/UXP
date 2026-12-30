@@ -42,6 +42,7 @@
 
 #include "mozilla/StartupTimeline.h"
 #include "mozilla/Sprintf.h"
+#include "mozilla/SSE.h"
 #include "mozilla/WindowsDllBlocklist.h"
 
 #define MOZ_BROWSER_CAN_BE_CONTENTPROC
@@ -380,6 +381,11 @@ int main(int argc, char* argv[], char* envp[])
   DarksideStartProfiler();
   // Before loading xul.dll, which alone takes a while on old machines
   DarksideShowSplash(argc, argv, DS_REMOTE_CLASS);
+#endif
+
+#if defined(XP_WIN) && defined(__i386__)
+  // Before loading xul.dll: its libraries choose their code when they start.
+  mozilla::DetectOSSavesSSE(); // and AVX
 #endif
 
   nsIFile *xreDirectory;

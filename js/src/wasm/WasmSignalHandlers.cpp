@@ -23,6 +23,7 @@
 
 #include "jit/AtomicOperations.h"
 #include "jit/Disassembler.h"
+#include "jit/JitCommon.h"
 #include "vm/Runtime.h"
 #include "wasm/WasmInstance.h"
 
@@ -817,19 +818,33 @@ IsHeapAccessAddress(const Instance &instance, uint8_t* faultingAddress)
 
 #if defined(XP_WIN)
 
+# if defined(JS_CODEGEN_X86) && defined(__GNUC__)
+#  define WASM_FAULT_HANDLER_FRAMES
+// Set before Windows XP, see FaultHandlerFrame.
+static bool sUseFaultHandlerFrames = false;
+# endif
+
 static bool
 HandleFault(PEXCEPTION_POINTERS exception)
 {
     EXCEPTION_RECORD* record = exception->ExceptionRecord;
     CONTEXT* context = exception->ContextRecord;
 
-    if (record->ExceptionCode != EXCEPTION_ACCESS_VIOLATION)
+    // MacroAssembler::wasmPollInterrupt() uses an illegal instruction. It is
+    // only emitted where fault handler frames are used.
+    bool isPoll = false;
+# ifdef WASM_FAULT_HANDLER_FRAMES
+    isPoll = sUseFaultHandlerFrames &&
+             record->ExceptionCode == EXCEPTION_ILLEGAL_INSTRUCTION;
+# endif
+
+    if (record->ExceptionCode != EXCEPTION_ACCESS_VIOLATION && !isPoll)
         return false;
 
     uint8_t** ppc = ContextToPC(context);
     uint8_t* pc = *ppc;
 
-    if (record->NumberParameters < 2)
+    if (!isPoll && record->NumberParameters < 2)
         return false;
 
     // Don't allow recursive handling of signals, see AutoSetHandlingSegFault.
@@ -845,6 +860,15 @@ HandleFault(PEXCEPTION_POINTERS exception)
     const Instance* instance = activation->compartment()->wasm.lookupInstanceDeprecated(pc);
     if (!instance)
         return false;
+
+    if (isPoll) {
+        // Only ud2 (0F 0B), and only in a function.
+        if (!instance->codeSegment().containsFunctionPC(pc) || pc[0] != 0x0F || pc[1] != 0x0B)
+            return false;
+        activation->setResumePC(pc + 2);
+        *ppc = instance->codeSegment().interruptCode();
+        return true;
+    }
 
     uint8_t* faultingAddress = reinterpret_cast<uint8_t*>(record->ExceptionInformation[1]);
 
@@ -880,6 +904,26 @@ WasmFaultHandler(LPEXCEPTION_POINTERS exception)
     // No need to worry about calling other handlers, the OS does this for us.
     return EXCEPTION_CONTINUE_SEARCH;
 }
+
+# ifdef WASM_FAULT_HANDLER_FRAMES
+// Windows before XP has no vectored exception handlers. There, every call into
+// asm.js/wasm code puts a handler on the thread's own chain of handlers (SEH).
+struct FaultHandlerFrame
+{
+    FaultHandlerFrame* prev;
+    EXCEPTION_DISPOSITION (__cdecl* handler)(EXCEPTION_RECORD*, void*, CONTEXT*, void*);
+};
+
+static EXCEPTION_DISPOSITION __cdecl
+WasmFrameFaultHandler(EXCEPTION_RECORD* record, void* frame, CONTEXT* context, void* dispatcher)
+{
+    const DWORD Unwinding = 0x2 | 0x4; // EXCEPTION_UNWINDING | EXCEPTION_EXIT_UNWIND
+    EXCEPTION_POINTERS pointers = { record, context };
+    if (!(record->ExceptionFlags & Unwinding) && HandleFault(&pointers))
+        return ExceptionContinueExecution;
+    return ExceptionContinueSearch;
+}
+# endif
 
 #elif defined(XP_DARWIN)
 # include <mach/exc.h>
@@ -1385,8 +1429,12 @@ ProcessHasSignalHandlers()
     // Install a SIGSEGV handler to handle safely-out-of-bounds asm.js heap
     // access and/or unaligned accesses.
 # if defined(XP_WIN)
-    if (!AddVectoredExceptionHandler(/* FirstHandler = */ true, WasmFaultHandler))
+    if (!AddVectoredExceptionHandler(/* FirstHandler = */ true, WasmFaultHandler)) {
+#  ifdef WASM_FAULT_HANDLER_FRAMES
+        sUseFaultHandlerFrames = true;
+#  endif
         return false;
+    }
 # elif defined(XP_DARWIN)
     // OSX handles seg faults via the Mach exception handler above, so don't
     // install WasmFaultHandler.
@@ -1439,6 +1487,33 @@ wasm::HaveSignalHandlers()
 {
     MOZ_ASSERT(sTriedInstallSignalHandlers);
     return sHaveSignalHandlers;
+}
+
+bool
+wasm::HaveFaultHandling()
+{
+#ifdef WASM_FAULT_HANDLER_FRAMES
+    if (sUseFaultHandlerFrames)
+        return true;
+#endif
+    return HaveSignalHandlers();
+}
+
+MOZ_NEVER_INLINE int32_t
+wasm::CallExportWithFaultHandling(ExportFuncPtr func, ExportArg* args, TlsData* tls)
+{
+#ifdef WASM_FAULT_HANDLER_FRAMES
+    if (sUseFaultHandlerFrames) {
+        FaultHandlerFrame frame;
+        frame.handler = WasmFrameFaultHandler;
+        asm volatile("movl %%fs:0, %0" : "=r"(frame.prev));
+        asm volatile("movl %0, %%fs:0" : : "r"(&frame) : "memory");
+        int32_t result = CALL_GENERATED_2(func, args, tls);
+        asm volatile("movl %0, %%fs:0" : : "r"(frame.prev) : "memory");
+        return result;
+    }
+#endif
+    return CALL_GENERATED_2(func, args, tls);
 }
 
 // JSRuntime::requestInterrupt sets interrupt_ (which is checked frequently by

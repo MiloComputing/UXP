@@ -7,6 +7,14 @@
 #include "SSE.h"
 #include "mozilla/OSSavesSSE.h"
 
+#if defined(_WIN32) && defined(__GNUC__) && defined(__i386__)
+#define DETECT_OS_SAVES_SSE
+// OSSSEProbe.cpp
+extern "C" int MozProbeOSSavesSSE(int aOSSavesSSE);
+extern "C" __declspec(dllimport) int __stdcall
+SetEnvironmentVariableA(const char*, const char*);
+#endif
+
 #ifdef HAVE_CPUID_H
 // cpuid.h is available on gcc 4.3 and higher on i386 and x86_64
 #include <cpuid.h>
@@ -191,7 +199,8 @@ namespace sse_private {
       const unsigned YMM_STATE = 1u << 2;
       const unsigned AVX_STATE = XMM_STATE | YMM_STATE;
 
-      return has_sse_bits(1u, ecx, AVX | OSXSAVE | XSAVE) &&
+      return MozOSSavesAVX() &&
+          has_sse_bits(1u, ecx, AVX | OSXSAVE | XSAVE) &&
           // ensure the OS supports XSAVE of YMM registers
           (xgetbv(0) & AVX_STATE) == AVX_STATE;
 #endif // MOZILLA_PRESUME_AVX
@@ -209,4 +218,52 @@ namespace sse_private {
 #endif
 
 } // namespace sse_private
+
+void
+DetectOSSavesSSE()
+{
+#ifdef DETECT_OS_SAVES_SSE
+  if (MozOSAlwaysSavesAVX()) {
+    return;
+  }
+  char off[2];
+  int saves = 0; // 1: SSE, 2: AVX
+  if (GetEnvironmentVariableA("MOZ_DISABLE_SSE", off, sizeof(off)) == 0) {
+    saves = MozProbeOSSavesSSE(MozOSAlwaysSavesSSE());
+  }
+  // Always set or delete them: we may have inherited old answers.
+  SetEnvironmentVariableA(MOZ_OS_SAVES_SSE_VARIABLE, (saves & 1) ? "1" : nullptr);
+  SetEnvironmentVariableA(MOZ_OS_SAVES_AVX_VARIABLE, (saves & 2) ? "1" : nullptr);
+
+  // These were set when mozglue.dll was loaded, before the test.
+#if !defined(MOZILLA_PRESUME_SSE)
+  sse_private::sse_enabled = sse_private::has_sse_bits(1u, edx, (1u<<25));
+#endif
+#if !defined(MOZILLA_PRESUME_SSE2)
+  sse_private::sse2_enabled = sse_private::has_sse_bits(1u, edx, (1u<<26));
+#endif
+#if !defined(MOZILLA_PRESUME_SSE3)
+  sse_private::sse3_enabled = sse_private::has_sse_bits(1u, ecx, (1u<<0));
+#endif
+#if !defined(MOZILLA_PRESUME_SSSE3)
+  sse_private::ssse3_enabled = sse_private::has_sse_bits(1u, ecx, (1u<<9));
+#endif
+#if !defined(MOZILLA_PRESUME_SSE4A)
+  sse_private::sse4a_enabled = sse_private::has_sse_bits(0x80000001u, ecx, (1u<<6));
+#endif
+#if !defined(MOZILLA_PRESUME_SSE4_1)
+  sse_private::sse4_1_enabled = sse_private::has_sse_bits(1u, ecx, (1u<<19));
+#endif
+#if !defined(MOZILLA_PRESUME_SSE4_2)
+  sse_private::sse4_2_enabled = sse_private::has_sse_bits(1u, ecx, (1u<<20));
+#endif
+#if !defined(MOZILLA_PRESUME_AVX)
+  sse_private::avx_enabled = sse_private::has_avx();
+#endif
+#if !defined(MOZILLA_PRESUME_AVX2)
+  sse_private::avx2_enabled = sse_private::has_avx() && has_cpuid_bits(7u, ebx, (1u<<5));
+#endif
+#endif
+}
+
 } // namespace mozilla

@@ -2382,8 +2382,8 @@ class BaseCompiler
 
     void addInterruptCheck()
     {
-        // Always use signals for interrupts with Asm.JS/Wasm
-        MOZ_RELEASE_ASSERT(HaveSignalHandlers());
+        // Normally signals are used for interrupts with Asm.JS/Wasm
+        masm.wasmPollInterrupt();
     }
 
     void jumpTable(LabelVector& labels) {
@@ -7433,9 +7433,9 @@ LiveRegisterSet BaseCompiler::VolatileReturnGPR = volatileReturnGPR();
 bool
 js::wasm::BaselineCanCompile(const FunctionGenerator* fg)
 {
-    // On all platforms we require signals for AsmJS/Wasm.
-    // If we made it this far we must have signals.
-    MOZ_RELEASE_ASSERT(wasm::HaveSignalHandlers());
+    // On all platforms we require fault handling for AsmJS/Wasm.
+    // If we made it this far we must have it.
+    MOZ_RELEASE_ASSERT(wasm::HaveFaultHandling());
 
 #if defined(JS_CODEGEN_ARM)
     // Simplifying assumption: require SDIV and UDIV.

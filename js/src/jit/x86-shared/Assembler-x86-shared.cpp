@@ -340,6 +340,9 @@ CPUInfo::SetSSEVersion()
     static const int SSE42Bit = 1 << 20;
     static const int POPCNTBit = 1 << 23;
 
+    if (!MozOSSavesAVX())
+        flagsECX &= ~(1 << 28);
+
     // popcnt works on general registers, so it doesn't need the OS.
     if (!MozOSSavesSSE()) {
         flagsECX &= POPCNTBit;

@@ -949,9 +949,12 @@ _composite_alpha_blend (cairo_win32_surface_t *dst,
 	GetVersionEx (&os);
 
 	/* If running on Win98, disable using AlphaBlend()
-	 * to avoid Win98 AlphaBlend() bug */
-	if (VER_PLATFORM_WIN32_WINDOWS != os.dwPlatformId ||
-	    os.dwMajorVersion != 4 || os.dwMinorVersion != 10)
+	 * to avoid Win98 AlphaBlend() bug.
+	 * NT 4 and older don't come with msimg32.dll, and the one from
+	 * Windows Me draws at the wrong height there. */
+	if (VER_PLATFORM_WIN32_WINDOWS == os.dwPlatformId ?
+	    os.dwMajorVersion != 4 || os.dwMinorVersion != 10 :
+	    os.dwMajorVersion >= 5)
 	{
 	    HMODULE msimg32_dll = LoadLibraryW (L"msimg32");
 

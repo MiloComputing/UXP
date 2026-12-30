@@ -1093,6 +1093,9 @@ class AssemblerX86Shared : public AssemblerShared
     void breakpoint() {
         masm.int3();
     }
+    void ud2() {
+        masm.ud2();
+    }
 
     static bool HasSSE2() { return CPUInfo::IsSSE2Present(); }
     static bool HasSSE3() { return CPUInfo::IsSSE3Present(); }

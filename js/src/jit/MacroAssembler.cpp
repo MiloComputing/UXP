@@ -22,6 +22,7 @@
 #include "js/Conversions.h"
 #include "js/GCAPI.h"
 #include "vm/TraceLogging.h"
+#include "wasm/WasmSignalHandlers.h"
 
 #include "jsobjinlines.h"
 
@@ -2776,6 +2777,22 @@ MacroAssembler::wasmCallIndirect(const wasm::CallSiteDesc& desc, const wasm::Cal
     }
 
     call(desc, scratch);
+}
+
+void
+MacroAssembler::wasmPollInterrupt()
+{
+#ifdef JS_CODEGEN_X86
+    if (wasm::HaveSignalHandlers())
+        return;
+
+    // The fault handler continues at the interrupt exit, which saves all
+    // registers and returns to the instruction after ud2.
+    Label noInterrupt;
+    branch32(Assembler::Equal, wasm::SymbolicAddress::InterruptUint32, Imm32(0), &noInterrupt);
+    ud2();
+    bind(&noInterrupt);
+#endif
 }
 
 void

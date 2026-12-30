@@ -1,6 +1,8 @@
 /* Glyph-index GDI functions for Windows 9x and NT 4, built on Uniscribe
    (usp10.dll, which ships with Me and with IE5.5+ on 98). Approach as in
-   KernelEx. Without usp10.dll they read the font directly, see cmap.c. */
+   KernelEx. Without usp10.dll they read the font directly, see cmap.c. So
+   they do on NT 3.51, where usp10.dll (from Office, for example) gives wrong
+   widths: GDI can't measure glyph numbers there. */
 #include "w9xutil.h"
 #include "cmap.h"
 #include <stdlib.h>
@@ -20,7 +22,7 @@ static PFREE pFree;
 static int usp(void)
 {
     static int none;    /* don't search the disk again for every glyph */
-    if (none)
+    if (none || w9xf_nt3())
         return 0;
     if (!pGetCMap) {
         HMODULE m = LoadLibraryA("usp10.dll");

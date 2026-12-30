@@ -997,13 +997,14 @@ _cairo_win32_scaled_font_init_glyph_metrics (cairo_win32_scaled_font_t *scaled_f
 	if (status)
 	    return status;
 
-	if (!GetCharWidth32(hdc, charIndex, charIndex, &width)) {
-	    status = _cairo_win32_print_gdi_error ("_cairo_win32_scaled_font_init_glyph_metrics:GetCharWidth32");
+	/* Darkside: charIndex is a glyph index, which NT 3.51 can refuse here (a
+	 * curly apostrophe in MS Sans Serif, for example). Ask for the width of
+	 * the glyph then. Don't return an error: it would stop all further
+	 * drawing with this font. */
+	if (!GetCharWidth32(hdc, charIndex, charIndex, &width) &&
+	    !GetCharWidthI(hdc, charIndex, 1, NULL, &width))
 	    width = 0;
-	}
 	cairo_win32_scaled_font_done_font (&scaled_font->base);
-	if (status)
-	    return status;
 
 	extents.x_bearing = 0;
 	extents.y_bearing = scaled_font->base.ctm.yy * (-font_extents.ascent / scaled_font->y_scale);

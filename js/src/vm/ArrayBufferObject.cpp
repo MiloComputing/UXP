@@ -1040,7 +1040,7 @@ ArrayBufferObject::BufferContents::wasmBuffer() const
 ArrayBufferObject::createForWasm(JSContext* cx, uint32_t initialSize, Maybe<uint32_t> maxSize)
 {
     MOZ_ASSERT(initialSize % wasm::PageSize == 0);
-    MOZ_RELEASE_ASSERT(wasm::HaveSignalHandlers());
+    MOZ_RELEASE_ASSERT(wasm::HaveFaultHandling());
 
     // Prevent applications specifying a large max (like UINT32_MAX) from
     // unintentially OOMing the browser on 32-bit: they just want "a lot of
@@ -1105,7 +1105,7 @@ ArrayBufferObject::prepareForAsmJS(JSContext* cx, Handle<ArrayBufferObject*> buf
     MOZ_ASSERT(needGuard);
 #endif
     MOZ_ASSERT(buffer->byteLength() % wasm::PageSize == 0);
-    MOZ_RELEASE_ASSERT(wasm::HaveSignalHandlers());
+    MOZ_RELEASE_ASSERT(wasm::HaveFaultHandling());
 
     if (buffer->forInlineTypedObject())
         return false;

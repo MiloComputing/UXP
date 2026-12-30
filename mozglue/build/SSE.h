@@ -184,6 +184,13 @@
 
 namespace mozilla {
 
+  // On Windows versions that don't save the SSE or AVX registers themselves,
+  // tests whether threads keep them (see mozilla/OSSavesSSE.h); does nothing
+  // elsewhere. The functions below, and MozOSSavesSSE() and MozOSSavesAVX() in
+  // every DLL, then give the result.
+  // Call it early in main(), before loading libraries that ask for SSE.
+  MFBT_API void DetectOSSavesSSE();
+
   namespace sse_private {
 #if defined(MOZILLA_SSE_HAVE_CPUID_DETECTION)
 #if !defined(MOZILLA_PRESUME_MMX)

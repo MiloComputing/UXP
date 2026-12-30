@@ -3,6 +3,7 @@
    .ttf and add that. Mozilla renames web fonts to a unique GUID-like family
    name first, so the font being visible system-wide doesn't clash. */
 #include "w9xutil.h"
+#include "cmap.h"
 
 typedef struct {
     DWORD magic;
@@ -18,6 +19,7 @@ HANDLE WINAPI w9x_AddFontMemResourceEx(PVOID data, DWORD len, PVOID reserved, DW
     HANDLE h;
     DWORD written, n, i;
     int added;
+    BYTE *copy;
     (void)reserved;
     if (!data || !len || !numFonts) {
         SetLastError(ERROR_INVALID_PARAMETER);
@@ -51,8 +53,10 @@ HANDLE WINAPI w9x_AddFontMemResourceEx(PVOID data, DWORD len, PVOID reserved, DW
         HeapFree(GetProcessHeap(), 0, f);
         return 0;
     }
-    i = WriteFile(h, data, len, &written, 0);
+    copy = w9xf_nt3() ? w9xf_add_chars((const BYTE *)data, len, &len) : 0;
+    i = WriteFile(h, copy ? copy : data, len, &written, 0);
     CloseHandle(h);
+    if (copy) HeapFree(GetProcessHeap(), 0, copy);
     if (!i || written != len) {
         DeleteFileA(f->path);
         HeapFree(GetProcessHeap(), 0, f);

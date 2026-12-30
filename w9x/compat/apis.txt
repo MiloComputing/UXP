@@ -356,9 +356,9 @@ shlwapi    SHDeleteKeyW                f
 shlwapi    SHStrDupW                   f
 # only called on Windows 8 and later
 shlwapi    AssocQueryStringW           s:0x80004005
-msimg32    GradientFill                f
+msimg32    GradientFill                f4
 usp10      ScriptBreak                 s:0x80004001
-usp10      ScriptGetCMap               f
+usp10      ScriptGetCMap               f3
 usp10      ScriptItemize               s:0x80004001
 usp10      ScriptShape                 s:0x80004001
 # failing means "no system proxy settings"
@@ -379,7 +379,7 @@ kernel32   VirtualFreeEx               f
 user32     EnumDisplayDevicesA         f3
 user32     GetAncestor                 f
 user32     GetGUIThreadInfo            f
-user32     MsgWaitForMultipleObjectsEx f
+user32     MsgWaitForMultipleObjectsEx f4
 user32     SendInput                   s
 user32     SetWinEventHook             s
 user32     ToUnicodeEx                 f

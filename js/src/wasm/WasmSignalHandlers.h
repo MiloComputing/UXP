@@ -46,6 +46,12 @@ EnsureSignalHandlers(JSRuntime* rt);
 bool
 HaveSignalHandlers();
 
+// Return whether asm.js/wasm out-of-bounds accesses can be handled, which is
+// all that asm.js/wasm needs. Without HaveSignalHandlers(), compiled code has to
+// poll for interrupts itself, see MacroAssembler::wasmPollInterrupt().
+bool
+HaveFaultHandling();
+
 #if defined(XP_DARWIN)
 // On OSX we are forced to use the lower-level Mach exception mechanism instead
 // of Unix signals. Mach exceptions are not handled on the victim's stack but

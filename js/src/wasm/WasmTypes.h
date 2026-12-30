@@ -978,6 +978,11 @@ struct TlsData
 
 typedef int32_t (*ExportFuncPtr)(ExportArg* args, TlsData* tls);
 
+// Calls func so that faults in asm.js/wasm code are handled, also where there
+// are no process-wide signal handlers.
+int32_t
+CallExportWithFaultHandling(ExportFuncPtr func, ExportArg* args, TlsData* tls);
+
 // FuncImportTls describes the region of wasm global memory allocated in the
 // instance's thread-local storage for a function import. This is accessed
 // directly from JIT code and mutated by Instance as exits become optimized and

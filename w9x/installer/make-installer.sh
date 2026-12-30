@@ -8,7 +8,9 @@ OBJ=$1; UNICOWS=$2; OUT=$3
 [ -n "$OUT" ] || { echo "usage: $0 <objdir> <unicows.dll> <outdir>"; exit 1; }
 SRC=$(cd "$HERE/../.." && pwd)
 VER=$(sed -n 's/^Version=//p' "$OBJ/dist/bin/application.ini" | tr -d '\r')
-PKG=$(ls "$OBJ"/dist/darkside-*.win32.7z | head -1)
+# not just any package: an old one may still be there after a version change
+PKG="$OBJ/dist/darkside-$VER.win32.7z"
+[ -f "$PKG" ] || { echo "$PKG is missing: run ./mach package"; exit 1; }
 BR="$SRC/application/palemoon/branding/darkside"
 W=$(mktemp -d)
 7z x -y -o"$W" "$PKG" > /dev/null

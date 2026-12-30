@@ -1391,6 +1391,10 @@ class MacroAssembler : public MacroAssemblerSpecific
     // including "normal" OutOfLineCode.
     void wasmEmitTrapOutOfLineCode();
 
+    // Checks for interrupts if there are no signal handlers for them. Changes
+    // the flags, but no registers.
+    void wasmPollInterrupt();
+
   public:
     // ========================================================================
     // Clamping functions.

@@ -51,6 +51,8 @@ if not CONFIG['JS_STANDALONE']:
 
     if CONFIG['CPU_ARCH'].startswith('x86'):
         SOURCES += ['SSE.cpp']
+        if CONFIG['OS_TARGET'] == 'WINNT':
+            SOURCES += ['OSSSEProbe.cpp']
 
     if CONFIG['CPU_ARCH'] == 'arm':
         SOURCES += ['arm.cpp']

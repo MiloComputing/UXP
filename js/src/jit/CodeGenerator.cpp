@@ -5246,6 +5246,10 @@ CodeGenerator::generateBody()
         perfSpewer->startBasicBlock(current->mir(), masm);
 #endif
 
+        // The flags register isn't live between blocks.
+        if (gen->compilingWasm() && (i == 0 || current->mir()->isLoopHeader()))
+            masm.wasmPollInterrupt();
+
         for (LInstructionIterator iter = current->begin(); iter != current->end(); iter++) {
             if (!alloc().ensureBallast())
                 return false;

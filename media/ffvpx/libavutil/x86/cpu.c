@@ -135,7 +135,7 @@ int ff_get_cpu_flags_x86(void)
             rval |= AV_CPU_FLAG_AESNI;
 #if HAVE_AVX
         /* Check OXSAVE and AVX bits */
-        if ((ecx & 0x18000000) == 0x18000000) {
+        if ((ecx & 0x18000000) == 0x18000000 && MozOSSavesAVX()) {
             /* Check for OS support */
             xgetbv(0, eax, edx);
             if ((eax & 0x6) == 0x6) {

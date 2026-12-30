@@ -182,8 +182,8 @@ int w9xf_nt3(void)
 /* NT 3.51 draws and measures characters only: with a glyph index, ExtTextOut
    draws nothing (and reports success) and GetGlyphOutline fails. Translate
    glyphs to characters. Bitmap fonts need none, w9xf_glyphs gives their
-   characters as glyphs. A glyph that no character has, such as a ligature,
-   becomes a space. Returns 0 on other systems. */
+   characters as glyphs. A glyph that no character has becomes a space; web
+   fonts have none of those, see w9xf_add_chars. Returns 0 on other systems. */
 int w9xf_chars(HDC hdc, const WORD *g, int n, WORD *out)
 {
     FONTMAP *f;
@@ -212,6 +212,125 @@ int w9xf_chars(HDC hdc, const WORD *g, int n, WORD *out)
     }
     leave();
     return 1;
+}
+
+static void put16(BYTE *p, UINT v) { p[0] = (BYTE)(v >> 8); p[1] = (BYTE)v; }
+static void put32(BYTE *p, DWORD v) { put16(p, v >> 16); put16(p + 2, v & 0xFFFF); }
+
+static DWORD checksum(const BYTE *p, DWORD len)
+{
+    DWORD sum = 0;
+    for (; len >= 4; p += 4, len -= 4) sum += be32(p);
+    return sum;
+}
+
+/* NT 3.51 again: web fonts swap characters for glyphs that have no character
+   (Google's font does so for G, y and the comma), and those can't be drawn
+   there. Returns a copy of the font that gives them characters nobody uses:
+   surrogates, which mean nothing to NT 3.51. NULL if there is nothing to do or
+   the font is too unusual; free it with HeapFree. */
+BYTE *w9xf_add_chars(const BYTE *font, DWORD len, DWORD *newlen)
+{
+    HANDLE heap = GetProcessHeap();
+    const BYTE *cmap = 0, *sub;
+    BYTE *out = 0, *t;
+    WORD *map = 0;      /* the glyph of each character */
+    BYTE *has = 0;      /* does this glyph have a character? */
+    DWORD cmaplen = 0, off, at, sublen, size, head = 0, dir = 0, rec = 0;
+    UINT i, n, c, g, glyphs = 0, segs, added = 0;
+
+    if (len < 12 || len > 0x4000000 || be32(font) != 0x00010000)
+        return 0;
+    n = be16(font + 4);
+    if (12 + (DWORD)n * 16 > len)
+        return 0;
+    for (i = 0; i < n; i++) {
+        const BYTE *r = font + 12 + i * 16;
+        DWORD o = be32(r + 8), l = be32(r + 12);
+        if (o > len || l > len - o)
+            return 0;
+        if (!memcmp(r, "cmap", 4)) { dir = 12 + i * 16; cmap = font + o; cmaplen = l; }
+        if (!memcmp(r, "maxp", 4) && l >= 6) glyphs = be16(font + o + 4);
+        if (!memcmp(r, "head", 4) && l >= KEY_HEAD) head = o;
+    }
+    if (!cmap || cmaplen < 4 || !glyphs || !head)
+        return 0;
+    n = be16(cmap + 2);
+    for (i = 0; i < n && 4 + (i + 1) * 8 <= cmaplen; i++)
+        if (be16(cmap + 4 + i * 8) == 3 && be16(cmap + 6 + i * 8) == 1)
+            rec = 4 + i * 8;
+    if (!rec)
+        return 0;
+    off = be32(cmap + rec + 4);
+    if (off > cmaplen || cmaplen - off < 16 || be16(cmap + off) != 4)
+        return 0;
+    sub = cmap + off;
+
+    map = (WORD *)HeapAlloc(heap, HEAP_ZERO_MEMORY, 0x10000 * sizeof(WORD));
+    has = (BYTE *)HeapAlloc(heap, HEAP_ZERO_MEMORY, 0x10000);
+    if (!map || !has)
+        goto done;
+    for (c = 0; c < 0xFFFF; c++) {
+        map[c] = (WORD)lookup4(sub, cmaplen - off, c);
+        has[map[c]] = 1;
+    }
+    for (g = 1, c = 0xD800; g < glyphs && c < 0xE000; g++) {
+        if (has[g]) continue;
+        while (c < 0xE000 && map[c]) c++;
+        if (c == 0xE000) break;
+        map[c++] = (WORD)g;
+        added++;
+    }
+    if (!added)
+        goto done;
+
+    /* one segment for each run of characters whose glyphs follow each other */
+    for (segs = 1, c = 0; c < 0xFFFF; c++)
+        if (map[c] && (!c || !map[c - 1] || map[c] != map[c - 1] + 1)) segs++;
+    sublen = 16 + segs * 8;
+    if (sublen > 0xFFFF)
+        goto done;
+    at = (len + 3) & ~3u;                       /* the new table: the old one, */
+    off = (cmaplen + 3) & ~3u;                  /* then the new subtable */
+    size = at + off + sublen;                   /* a multiple of 4 */
+    out = (BYTE *)HeapAlloc(heap, HEAP_ZERO_MEMORY, size);
+    if (!out)
+        goto done;
+    memcpy(out, font, len);
+    memcpy(out + at, cmap, cmaplen);
+    put32(out + at + rec + 4, off);
+
+    t = out + at + off;
+    put16(t, 4);
+    put16(t + 2, sublen);
+    put16(t + 6, segs * 2);
+    for (i = 1, n = 0; i * 2 <= segs; i *= 2) n++;
+    put16(t + 8, i * 2);
+    put16(t + 10, n);
+    put16(t + 12, (segs - i) * 2);
+    for (n = 0, c = 0; c < 0xFFFF; c++) {
+        if (!map[c]) continue;
+        i = c;
+        while (c + 1 < 0xFFFF && map[c + 1] && map[c + 1] == map[c] + 1) c++;
+        put16(t + 14 + n * 2, c);                               /* last */
+        put16(t + 16 + segs * 2 + n * 2, i);                    /* first */
+        put16(t + 16 + segs * 4 + n * 2, (map[i] - i) & 0xFFFF);
+        n++;
+    }
+    put16(t + 14 + n * 2, 0xFFFF);
+    put16(t + 16 + segs * 2 + n * 2, 0xFFFF);
+    put16(t + 16 + segs * 4 + n * 2, 1);
+
+    put32(out + dir + 4, checksum(out + at, off + sublen));
+    put32(out + dir + 8, at);
+    put32(out + dir + 12, off + sublen);
+    put32(out + head + 8, 0);
+    put32(out + head + 8, 0xB1B0AFBA - checksum(out, size));
+    *newlen = size;
+done:
+    if (map) HeapFree(heap, 0, map);
+    if (has) HeapFree(heap, 0, has);
+    return out;
 }
 
 /* NT 4 numbers the glyphs of symbol fonts (Symbol, Wingdings, Marlett) by
