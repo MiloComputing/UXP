@@ -179,6 +179,28 @@ int w9xf_nt3(void)
     return (GetVersion() & 0x800000FF) < 4;
 }
 
+/* Glyph -> lowest character that has it (symbol fonts: their 8-bit code).
+   Call with the lock held. */
+static void build_rev(FONTMAP *f)
+{
+    UINT c, k;
+    if (!f || f->rev || !f->sub)
+        return;
+    f->rev = (WORD *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, 0x10000 * sizeof(WORD));
+    if (!f->rev)
+        return;
+    if (f->symbol) {
+        for (c = 0x20; c < 256; c++)
+            if (!f->rev[f->code[c]]) f->rev[f->code[c]] = (WORD)c;
+    } else {
+        for (c = 0x20; c < 0xFFFF; c++) {
+            k = lookup(f, c);
+            if (!f->rev[k]) f->rev[k] = (WORD)c;
+        }
+    }
+    f->rev[0] = 0;
+}
+
 /* NT 3.51 draws and measures characters only: with a glyph index, ExtTextOut
    draws nothing (and reports success) and GetGlyphOutline fails. Translate
    glyphs to characters. Bitmap fonts need none, w9xf_glyphs gives their
@@ -188,24 +210,11 @@ int w9xf_chars(HDC hdc, const WORD *g, int n, WORD *out)
 {
     FONTMAP *f;
     int i;
-    UINT c, k;
     if (!w9xf_nt3())
         return 0;
     enter();
     f = font_map(hdc);
-    if (f && !f->rev && f->sub) {
-        f->rev = (WORD *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, 0x10000 * sizeof(WORD));
-        if (f->rev && f->symbol) {
-            for (c = 0x20; c < 256; c++)
-                if (!f->rev[f->code[c]]) f->rev[f->code[c]] = (WORD)c;
-        } else if (f->rev) {
-            for (c = 0x20; c < 0xFFFF; c++) {
-                k = lookup(f, c);
-                if (!f->rev[k]) f->rev[k] = (WORD)c;
-            }
-        }
-        if (f->rev) f->rev[0] = 0;
-    }
+    build_rev(f);
     for (i = 0; i < n; i++) {
         out[i] = !f ? g[i] : f->rev ? f->rev[g[i]] : 0;
         if (!out[i]) out[i] = ' ';
@@ -475,6 +484,75 @@ int w9xf_glyphs(HDC hdc, const WCHAR *s, int n, WORD *out, WORD missing, int *nm
     }
     if (nmissing) *nmissing = miss;
     return 1;
+}
+
+/* Windows 9x with ClearType switched on (Microsoft Reader's ClearType
+   rasterizer, which Revolutions Pack sets up for GDI): GDI draws ClearType
+   glyphs, which are wider than the outline metrics that GetGlyphOutline and
+   Uniscribe report (14 px Arial: m 13 instead of 11, W 15 instead of 13).
+   Placed by those, wide letters run into their neighbours. GDI measures
+   characters with the ClearType widths, so measure glyphs through theirs. */
+int w9xf_cleartype(void)
+{
+    typedef BOOL (WINAPI *SPI)(UINT, UINT, PVOID, UINT);
+    static SPI spi;
+    BOOL on = FALSE;
+    UINT type = 0;
+    if (!w9xu_is9x())
+        return 0;
+    if (!spi)
+        spi = (SPI)w9xu_real("user32.dll", "SystemParametersInfoA");
+    if (!spi)
+        return 0;
+    /* Go by the values, not the result: on Me with ClearType set up,
+       SPI_GETFONTSMOOTHINGTYPE gives 2 but returns FALSE. */
+    spi(SPI_GETFONTSMOOTHING, 0, &on, 0);
+    if (!on)
+        return 0;
+    spi(SPI_GETFONTSMOOTHINGTYPE, 0, &type, 0);
+    return type == FE_FONTSMOOTHINGCLEARTYPE;
+}
+
+/* Widths of n glyphs as GDI measures their characters. w[i] is -1 for a glyph
+   that no character has (a ligature, say): measure it some other way.
+   Returns 0 when the font has no usable character map. */
+int w9xf_ct_widths(HDC hdc, const WORD *g, UINT first, int n, int *w)
+{
+    typedef BOOL (WINAPI *EXT)(HDC, LPCWSTR, int, LPSIZE);
+    static EXT ext;
+    HFONT font = (HFONT)GetCurrentObject(hdc, OBJ_FONT);
+    HDC dc;
+    HGDIOBJ old;
+    FONTMAP *f;
+    int i, ok = 0;
+
+    if (!ext)
+        ext = (EXT)w9xu_real("gdi32.dll", "GetTextExtentPoint32W");
+    /* A DC of our own, as in w9xf_widths: the caller's may have a transform. */
+    dc = font && ext ? CreateCompatibleDC(0) : 0;
+    if (!dc)
+        return 0;
+    old = SelectObject(dc, font);
+    enter();
+    f = font_map(dc);
+    if (f && !f->symbol) {
+        build_rev(f);
+        if (f->rev) {
+            for (i = 0; i < n; i++) {
+                WORD gi = g ? g[i] : (WORD)(first + (UINT)i);
+                WCHAR ch = f->rev[gi];
+                SIZE sz;
+                w[i] = -1;
+                if (ch && (ch < 0xD800 || ch > 0xDFFF) && ext(dc, &ch, 1, &sz))
+                    w[i] = sz.cx;   /* includes the overhang of imitated bold */
+            }
+            ok = 1;
+        }
+    }
+    leave();
+    SelectObject(dc, old);
+    DeleteDC(dc);
+    return ok;
 }
 
 /* Widths of n glyphs, as GetCharWidth32 gives for their characters. */

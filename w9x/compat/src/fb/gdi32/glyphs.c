@@ -77,47 +77,55 @@ static int glyph_width(HDC hdc, SCRIPT_CACHE *sc, WORD g, int *w)
     return 1;
 }
 
-BOOL WINAPI w9x_GetCharWidthI(HDC hdc, UINT first, UINT cgi, LPWORD pgi, LPINT widths)
+/* Widths of cgi glyphs (pgi, or first, first + 1, ...). */
+static BOOL widths_i(HDC hdc, UINT first, UINT cgi, LPWORD pgi, LPINT widths)
 {
     SCRIPT_CACHE sc = 0;
+    int use = usp();
     UINT i;
-    if (!hdc || !widths)
-        return FALSE;
-    if (!usp())
+    if (w9xf_cleartype() && w9xf_ct_widths(hdc, pgi, first, (int)cgi, widths)) {
+        /* see w9xf_cleartype; a glyph without a character is measured below */
+    } else if (!use) {
         return w9xf_widths(hdc, pgi, first, (int)cgi, widths);
-    for (i = 0; i < cgi; i++)
-        if (!glyph_width(hdc, &sc, pgi ? pgi[i] : (WORD)(first + i), &widths[i])) {
-            pFree(&sc);
+    } else {
+        for (i = 0; i < cgi; i++)
+            widths[i] = -1;
+    }
+    for (i = 0; i < cgi; i++) {
+        WORD g = pgi ? pgi[i] : (WORD)(first + i);
+        if (widths[i] >= 0)
+            continue;
+        if (use ? !glyph_width(hdc, &sc, g, &widths[i]) : !w9xf_widths(hdc, &g, 0, 1, &widths[i])) {
+            if (sc)
+                pFree(&sc);
             return FALSE;
         }
-    pFree(&sc);
+    }
+    if (sc)
+        pFree(&sc);
     return TRUE;
+}
+
+BOOL WINAPI w9x_GetCharWidthI(HDC hdc, UINT first, UINT cgi, LPWORD pgi, LPINT widths)
+{
+    if (!hdc || !widths)
+        return FALSE;
+    return widths_i(hdc, first, cgi, pgi, widths);
 }
 
 BOOL WINAPI w9x_GetTextExtentPointI(HDC hdc, LPWORD pgi, int cgi, LPSIZE size)
 {
-    SCRIPT_CACHE sc = 0;
     TEXTMETRICA tm;
-    int i, w, total = 0;
-    if (!hdc || !size || cgi < 0)
+    int i, total = 0, buf[64];
+    if (!hdc || !size || cgi < 0 || (cgi && !pgi))
         return FALSE;
-    if (!usp()) {
-        for (i = 0; i < cgi; i++) {
-            if (!w9xf_widths(hdc, &pgi[i], 0, 1, &w))
-                return FALSE;
-            total += w;
-        }
-        cgi = 0;
-    }
-    for (i = 0; i < cgi; i++) {
-        if (!glyph_width(hdc, &sc, pgi[i], &w)) {
-            pFree(&sc);
+    for (i = 0; i < cgi; i += 64) {
+        int k, n = cgi - i < 64 ? cgi - i : 64;
+        if (!widths_i(hdc, 0, (UINT)n, &pgi[i], buf))
             return FALSE;
-        }
-        total += w;
+        for (k = 0; k < n; k++)
+            total += buf[k];
     }
-    if (sc)
-        pFree(&sc);
     GetTextMetricsA(hdc, &tm);
     size->cx = total;
     size->cy = tm.tmHeight;
