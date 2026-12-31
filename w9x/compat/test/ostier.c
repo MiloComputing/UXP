@@ -54,6 +54,6 @@ int main(int argc, char **argv)
     printf("%s\n", bad ? "FAILED" : "PASSED");
     fflush(stdout);
     if (argc > 1 && !lstrcmpA(argv[1], "crash"))
-        *(volatile int *)16 = 1;
+        __builtin_trap();   /* 9x maps the first page for DOS: a write there doesn't fault */
     return bad;
 }

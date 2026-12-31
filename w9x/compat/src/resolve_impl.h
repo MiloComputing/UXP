@@ -146,6 +146,69 @@ static void cwaddr(DWORD a)
     }
 }
 
+static void cwdec(DWORD v, int width)
+{
+    char b[12];
+    int i = 11;
+    b[i] = 0;
+    do { b[--i] = (char)('0' + v % 10); v /= 10; width--; } while ((v || width > 0) && i > 0);
+    cw(b + i);
+}
+
+/* A PE time stamp (seconds since 1970, UTC) as YYYY-MM-DD HH:MM. */
+static void cwtime(DWORD t)
+{
+    DWORD days = t / 86400, rem = t % 86400;
+    /* civil from days, after Howard Hinnant */
+    long z = (long)days + 719468, era = z / 146097;
+    unsigned doe = (unsigned)(z - era * 146097);
+    unsigned yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+    long y = (long)yoe + era * 400;
+    unsigned doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    unsigned mp = (5 * doy + 2) / 153;
+    unsigned d = doy - (153 * mp + 2) / 5 + 1;
+    unsigned m = mp < 10 ? mp + 3 : mp - 9;
+    if (m <= 2) y++;
+    cwdec((DWORD)y, 4); cw("-"); cwdec(m, 2); cw("-"); cwdec(d, 2);
+    cw(" "); cwdec(rem / 3600, 2); cw(":"); cwdec(rem / 60 % 60, 2);
+}
+
+/* Which build crashed: the log keeps the reports of every version run on
+   this computer. Version from the program's version resource; link time and
+   load address of the main modules tell apart builds of one version. */
+static void cwbuild(void)
+{
+    static const char *const mods[] = { 0, "xul.dll", "mozjs.dll", "mozglue.dll", "nss3.dll" };
+    char name[MAX_PATH];
+    HRSRC r = FindResourceA(0, MAKEINTRESOURCEA(1), MAKEINTRESOURCEA(16) /* RT_VERSION */);
+    HGLOBAL g = r ? LoadResource(0, r) : 0;
+    const DWORD *v = g ? (const DWORD *)LockResource(g) : 0;
+    DWORD i, n = r ? SizeofResource(0, r) / 4 : 0;
+    cw("build:");
+    if (GetModuleFileNameA(0, name, MAX_PATH)) {
+        char *p = name, *q;
+        for (q = name; *q; q++) if (*q == '\\') p = q + 1;
+        cw(" "); cw(p);
+    }
+    for (i = 0; v && i + 13 <= n; i++)
+        if (v[i] == 0xFEEF04BD) {   /* VS_FIXEDFILEINFO: product version at +4, +5 */
+            cw(" "); cwdec(v[i + 4] >> 16, 0); cw("."); cwdec(v[i + 4] & 0xFFFF, 0);
+            cw("."); cwdec(v[i + 5] >> 16, 0);
+            break;
+        }
+    for (i = 0; i < sizeof mods / sizeof mods[0]; i++) {
+        DWORD base = (DWORD)GetModuleHandleA(mods[i]), pe;
+        if (!base || IsBadReadPtr((void *)base, 0x40))
+            continue;
+        pe = base + *(DWORD *)(base + 0x3C);
+        if (IsBadReadPtr((void *)pe, 0x60) || *(DWORD *)pe != 0x4550)
+            continue;
+        cw(i ? "; " : ", linked "); if (i) { cw(mods[i]); cw(" "); cwhex(base); cw(" "); }
+        cwtime(*(DWORD *)(pe + 8));
+    }
+    cw(" UTC");
+}
+
 static LONG WINAPI w9x_crash_filter(EXCEPTION_POINTERS *ep)
 {
     W9X_CF cf = (W9X_CF)w9x_real("kernel32.dll", "CreateFileA");
@@ -161,6 +224,7 @@ static LONG WINAPI w9x_crash_filter(EXCEPTION_POINTERS *ep)
     if (g_crash_h == INVALID_HANDLE_VALUE)
         return EXCEPTION_CONTINUE_SEARCH;
     cw("==== pid "); cwhex(GetCurrentProcessId());
+    cw("\r\n"); cwbuild();
     cw("\r\nexception "); cwhex(ep->ExceptionRecord->ExceptionCode);
     cw(" at "); cwaddr(c->Eip);
     if (ep->ExceptionRecord->NumberParameters >= 2) {
