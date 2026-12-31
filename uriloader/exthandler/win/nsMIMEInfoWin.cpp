@@ -207,6 +207,38 @@ nsMIMEInfoWin::GetProperty(const nsAString& aName, nsIVariant* *_retval)
 }
 
 // this implementation was pretty much copied verbatime from 
+// SHParseDisplayName first came with the Windows XP shell.
+static bool
+IsXPOrLaterShell()
+{
+  DWORD version = ::GetVersion();
+  if (version & 0x80000000) {
+    return false;
+  }
+  return LOBYTE(version) > 5 || (LOBYTE(version) == 5 && HIBYTE(LOWORD(version)) >= 1);
+}
+
+// The scheme is registered as a URL protocol ("URL Protocol" value under
+// HKEY_CLASSES_ROOT\<scheme>), as handlers for mailto:, news: and the like are.
+static bool
+IsRegisteredURLProtocol(nsIURI* aURL)
+{
+  nsAutoCString scheme;
+  if (NS_FAILED(aURL->GetScheme(scheme)) || scheme.IsEmpty()) {
+    return false;
+  }
+  NS_ConvertASCIItoUTF16 wscheme(scheme);
+  HKEY key;
+  if (::RegOpenKeyExW(HKEY_CLASSES_ROOT, wscheme.get(), 0, KEY_QUERY_VALUE,
+                      &key) != ERROR_SUCCESS) {
+    return false;
+  }
+  LONG r = ::RegQueryValueExW(key, L"URL Protocol", nullptr, nullptr, nullptr,
+                              nullptr);
+  ::RegCloseKey(key);
+  return r == ERROR_SUCCESS;
+}
+
 // Tony Robinson's code in nsExternalProtocolWin.cpp
 nsresult
 nsMIMEInfoWin::LoadUriInternal(nsIURI * aURL)
@@ -250,12 +282,20 @@ nsMIMEInfoWin::LoadUriInternal(nsIURI * aURL)
     
     LPITEMIDLIST pidl = nullptr;
     SFGAOF sfgao;
-    
+    nsAutoString asciiSpec;
+
     // Bug 394974
-    if (SUCCEEDED(SHParseDisplayName(utf16Spec.get(), nullptr,
-                                     &pidl, 0, &sfgao))) {
+    HRESULT hr = SHParseDisplayName(utf16Spec.get(), nullptr, &pidl, 0, &sfgao);
+    if (SUCCEEDED(hr)) {
       sinfo.lpIDList = pidl;
       sinfo.fMask |= SEE_MASK_INVOKEIDLIST;
+    } else if (hr == E_NOTIMPL && !IsXPOrLaterShell() &&
+               IsRegisteredURLProtocol(aURL)) {
+      // Windows 9x, NT 4 and 2000 have no SHParseDisplayName (w9xcompat
+      // answers E_NOTIMPL). Hand a scheme registered as a URL protocol to
+      // its handler, with the URL fully escaped to ASCII.
+      CopyASCIItoUTF16(urlSpec, asciiSpec);
+      sinfo.lpFile = asciiSpec.get();
     } else {
       // SHParseDisplayName failed. Bailing out as work around for
       // Microsoft Security Bulletin MS07-061

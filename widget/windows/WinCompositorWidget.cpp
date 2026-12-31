@@ -151,12 +151,30 @@ WinCompositorWidget::StartRemoteDrawing()
 void
 WinCompositorWidget::EndRemoteDrawing()
 {
+  FinishRemoteDrawing(nullptr);
+}
+
+// Windows 9x composites into mPaletteSurface (see StartRemoteDrawing), which
+// keeps the last frame, so only what changed needs copying to the window.
+// Copying the whole window every frame kept the processor busy for as little
+// as a blinking text cursor. Areas uncovered on screen reach the compositor
+// as invalid through WM_PAINT (nsWindow::OnPaint).
+void
+WinCompositorWidget::EndRemoteDrawingInRegion(gfx::DrawTarget* aDrawTarget,
+                                              LayoutDeviceIntRegion& aInvalidRegion)
+{
+  FinishRemoteDrawing(&aInvalidRegion);
+}
+
+void
+WinCompositorWidget::FinishRemoteDrawing(const LayoutDeviceIntRegion* aRegion)
+{
   MOZ_ASSERT(!mLockedBackBufferData);
 
-  if (mPaletteSurface) {
+  if (mPaletteSurface && !(aRegion && aRegion->IsEmpty())) {
     // Present the truecolor frame to the window DC; on a palettized display
-    // with the window's logical palette realized, so GDI dithers the whole
-    // frame. The DC is taken just for this blit (see StartRemoteDrawing).
+    // with the window's logical palette realized, so GDI dithers the frame.
+    // The DC is taken just for this blit (see StartRemoteDrawing).
     HDC windowDC = ::GetDC(mWnd);
     if (windowDC) {
       nsWindow* win = WinUtils::GetNSWindowPtr(mWnd);
@@ -168,8 +186,24 @@ WinCompositorWidget::EndRemoteDrawing()
         ::RealizePalette(windowDC);
       }
       IntSize size = mPaletteSurface->GetSize();
-      ::BitBlt(windowDC, 0, 0, size.width, size.height,
-               mPaletteSurface->GetDC(), 0, 0, SRCCOPY);
+      LayoutDeviceIntRect all(0, 0, size.width, size.height);
+      HDC srcDC = mPaletteSurface->GetDC();
+      if (!aRegion) {
+        ::BitBlt(windowDC, 0, 0, size.width, size.height, srcDC, 0, 0, SRCCOPY);
+      } else {
+        // Many small pieces cost more in calls than one larger copy.
+        LayoutDeviceIntRegion region;
+        if (aRegion->GetNumRects() > 16) {
+          region = aRegion->GetBounds();
+        } else {
+          region = *aRegion;
+        }
+        region.AndWith(all);
+        for (auto iter = region.RectIter(); !iter.Done(); iter.Next()) {
+          const LayoutDeviceIntRect& r = iter.Get();
+          ::BitBlt(windowDC, r.x, r.y, r.width, r.height, srcDC, r.x, r.y, SRCCOPY);
+        }
+      }
       if (palette) {
         ::SelectPalette(windowDC,
                         oldPalette ? oldPalette :

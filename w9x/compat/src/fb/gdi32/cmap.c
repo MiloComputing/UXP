@@ -6,6 +6,7 @@
    GetCharacterPlacementW knows their glyphs. */
 #include "w9xutil.h"
 #include "cmap.h"
+#include <stddef.h>
 
 #define TAG(a, b, c, d) ((DWORD)(a) | (DWORD)(b) << 8 | (DWORD)(c) << 16 | (DWORD)(d) << 24)
 
@@ -23,7 +24,8 @@ typedef struct {
     DWORD size;
     DWORD sub;      /* offset of the chosen subtable, 0 if none is usable */
     int symbol;
-    WORD *rev;      /* NT 3.51: the character of each glyph, made when needed */
+    WORD *rev;      /* the character of each glyph, made when needed */
+    GLYPHSET *ranges;   /* GetFontUnicodeRanges, made when needed */
     WORD code[256]; /* symbol fonts: the glyph of each character code */
     DWORD used;
 } FONTMAP;
@@ -159,6 +161,8 @@ static FONTMAP *font_map(HDC hdc)
     if (f->data) HeapFree(GetProcessHeap(), 0, f->data);
     if (f->rev) HeapFree(GetProcessHeap(), 0, f->rev);
     f->rev = 0;
+    if (f->ranges) HeapFree(GetProcessHeap(), 0, f->ranges);
+    f->ranges = 0;
     f->data = (BYTE *)HeapAlloc(GetProcessHeap(), 0, size);
     if (!f->data)
         return 0;
@@ -208,10 +212,19 @@ static void build_rev(FONTMAP *f)
    fonts have none of those, see w9xf_add_chars. Returns 0 on other systems. */
 int w9xf_chars(HDC hdc, const WORD *g, int n, WORD *out)
 {
-    FONTMAP *f;
-    int i;
     if (!w9xf_nt3())
         return 0;
+    w9xf_glyph_chars(hdc, g, n, out);   /* without a map: glyphs as they are */
+    return 1;
+}
+
+/* The same translation on any system. Windows 9x printer drivers (PSCRIPT.DRV
+   among them) print nothing for glyph indices, only for characters.
+   Returns 0 when the font has no character map (out is then a copy of g). */
+int w9xf_glyph_chars(HDC hdc, const WORD *g, int n, WORD *out)
+{
+    FONTMAP *f;
+    int i;
     enter();
     f = font_map(hdc);
     build_rev(f);
@@ -220,7 +233,7 @@ int w9xf_chars(HDC hdc, const WORD *g, int n, WORD *out)
         if (!out[i]) out[i] = ' ';
     }
     leave();
-    return 1;
+    return f != 0;
 }
 
 static void put16(BYTE *p, UINT v) { p[0] = (BYTE)(v >> 8); p[1] = (BYTE)v; }
@@ -486,6 +499,55 @@ int w9xf_glyphs(HDC hdc, const WCHAR *s, int n, WORD *out, WORD missing, int *nm
     return 1;
 }
 
+/* GetFontUnicodeRanges, from Windows 2000 on: the characters the font has,
+   from its character table. cairo needs it to print text (it turns glyphs
+   back into characters for the printer), and calls it for every glyph, so the
+   answer is kept with the table. */
+DWORD WINAPI w9x_GetFontUnicodeRanges(HDC hdc, LPGLYPHSET gs)
+{
+    FONTMAP *f;
+    DWORD size = 0;
+    enter();
+    f = font_map(hdc);
+    if (f && f->sub && !f->ranges) {
+        DWORD c, n = 0, total = 0;
+        int pass;
+        for (pass = 0; pass < 2; pass++) {
+            DWORD k = 0;
+            int in = 0;
+            for (c = 0; c <= 0xFFFF; c++) {
+                int has = c < 0xFFFF && lookup(f, c) != 0;
+                if (has && !in) {
+                    if (pass) { f->ranges->ranges[k].wcLow = (WCHAR)c; f->ranges->ranges[k].cGlyphs = 0; }
+                    k++;
+                }
+                if (has) {
+                    if (pass) f->ranges->ranges[k - 1].cGlyphs++;
+                    else total++;
+                }
+                in = has;
+            }
+            if (!pass) {
+                n = k;
+                size = (DWORD)(offsetof(GLYPHSET, ranges) + (n ? n : 1) * sizeof(WCRANGE));
+                f->ranges = (GLYPHSET *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, size);
+                if (!f->ranges)
+                    break;
+                f->ranges->cbThis = size;
+                f->ranges->cGlyphsSupported = total;
+                f->ranges->cRanges = n;
+            }
+        }
+    }
+    if (f && f->ranges) {
+        size = f->ranges->cbThis;
+        if (gs)
+            memcpy(gs, f->ranges, size);
+    }
+    leave();
+    return size;
+}
+
 /* Windows 9x with ClearType switched on (Microsoft Reader's ClearType
    rasterizer, which Revolutions Pack sets up for GDI): GDI draws ClearType
    glyphs, which are wider than the outline metrics that GetGlyphOutline and
@@ -496,7 +558,6 @@ int w9xf_cleartype(void)
 {
     typedef BOOL (WINAPI *SPI)(UINT, UINT, PVOID, UINT);
     static SPI spi;
-    BOOL on = FALSE;
     UINT type = 0;
     if (!w9xu_is9x())
         return 0;
@@ -504,11 +565,10 @@ int w9xf_cleartype(void)
         spi = (SPI)w9xu_real("user32.dll", "SystemParametersInfoA");
     if (!spi)
         return 0;
-    /* Go by the values, not the result: on Me with ClearType set up,
-       SPI_GETFONTSMOOTHINGTYPE gives 2 but returns FALSE. */
-    spi(SPI_GETFONTSMOOTHING, 0, &on, 0);
-    if (!on)
-        return 0;
+    /* Only the type counts: GDI goes on drawing ClearType with font smoothing
+       switched off. And go by the value, not the result: on Me with ClearType
+       set up, SPI_GETFONTSMOOTHINGTYPE gives 2 but returns FALSE. Measuring
+       characters is right without ClearType too, so a stale 2 does no harm. */
     spi(SPI_GETFONTSMOOTHINGTYPE, 0, &type, 0);
     return type == FE_FONTSMOOTHINGCLEARTYPE;
 }

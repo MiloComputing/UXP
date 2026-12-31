@@ -1,7 +1,8 @@
 /* CreateFontIndirectW and ExtTextOutW for 9x, with diagnostics.
    ExtTextOutW also emulates ETO_PDY, which 9x lacks.
    CreateFontIndirectW converts to CreateFontIndirectA (as unicows does).
-   ExtTextOutW calls the native one (it works on 9x, glyph indices too) and,
+   ExtTextOutW calls the native one (it works on 9x, glyph indices too, except
+   on printers, which get characters) and,
    for the first calls, logs when glyph indices are drawn with a font that
    isn't TrueType, where 9x treats them as character codes. */
 #include "w9xutil.h"
@@ -103,7 +104,9 @@ BOOL WINAPI w9x_ExtTextOutW(HDC dc, int x, int y, UINT opts, const RECT *rc, LPC
         WORD buf[256], *g = n <= 256 ? buf : (WORD *)HeapAlloc(GetProcessHeap(), 0, n * sizeof(WORD));
         if (!g)
             return FALSE;
-        if (w9xf_chars(dc, (const WORD *)s, (int)n, g))
+        if (w9xf_chars(dc, (const WORD *)s, (int)n, g) ||
+            (w9xu_is9x() && GetDeviceCaps(dc, TECHNOLOGY) != DT_RASDISPLAY &&
+             w9xf_glyph_chars(dc, (const WORD *)s, (int)n, g)))
             r = ext_text_out(real, dc, x, y, opts & ~ETO_GLYPH_INDEX, rc, (LPCWSTR)g, n, dx);
         else if (w9xf_nt4_symbol(dc, (const WORD *)s, (int)n, g))
             r = ext_text_out(real, dc, x, y, opts, rc, (LPCWSTR)g, n, dx);

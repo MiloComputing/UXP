@@ -51,6 +51,8 @@ public:
   void PostRender(WidgetRenderingContext*) override;
   already_AddRefed<gfx::DrawTarget> StartRemoteDrawing() override;
   void EndRemoteDrawing() override;
+  void EndRemoteDrawingInRegion(gfx::DrawTarget* aDrawTarget,
+                                LayoutDeviceIntRegion& aInvalidRegion) override;
   bool NeedsToDeferEndRemoteDrawing() override;
   LayoutDeviceIntSize GetClientSize() override;
   already_AddRefed<gfx::DrawTarget> GetBackBufferDrawTarget(gfx::DrawTarget* aScreenTarget,
@@ -111,6 +113,7 @@ private:
   // Truecolor buffer used on palettized displays; blitted to the window DC
   // with the window's logical palette realized at EndRemoteDrawing().
   RefPtr<gfxWindowsSurface> mPaletteSurface;
+  void FinishRemoteDrawing(const LayoutDeviceIntRegion* aRegion);
 
   bool mNotDeferEndRemoteDrawing;
 };

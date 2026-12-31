@@ -169,7 +169,7 @@ advapi32   TraceEvent                  s:50
 advapi32   UnregisterTraceGuids        s
 gdi32      AddFontResourceExW          f
 gdi32      GetCharWidthI               f
-gdi32      GetFontUnicodeRanges        s
+gdi32      GetFontUnicodeRanges        f
 gdi32      GetGlyphIndicesW            f
 gdi32      GetTextExtentPointI         f
 gdi32      ScriptFreeCache             f

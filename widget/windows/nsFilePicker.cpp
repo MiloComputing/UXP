@@ -239,10 +239,21 @@ BrowseCallbackProc(HWND hwnd, UINT uMsg, LPARAM lParam, LPARAM lpData)
   if (uMsg == BFFM_INITIALIZED)
   {
     char16_t * filePath = (char16_t *) lpData;
-    if (filePath)
-      ::SendMessageW(hwnd, BFFM_SETSELECTIONW,
-                     TRUE /* true because lpData is a path string */,
-                     lpData);
+    if (filePath) {
+      // Darkside: on Windows 9x the folder dialog comes from unicows.dll,
+      // which shows the ANSI dialog; 98 SE's ignores BFFM_SETSELECTIONW, so
+      // the dialog didn't start in the given folder.
+      char ansiPath[MAX_PATH];
+      if ((::GetVersion() & 0x80000000) &&
+          ::WideCharToMultiByte(CP_ACP, 0, (LPCWSTR)filePath, -1, ansiPath,
+                                MAX_PATH, nullptr, nullptr)) {
+        ::SendMessageA(hwnd, BFFM_SETSELECTIONA, TRUE, (LPARAM)ansiPath);
+      } else {
+        ::SendMessageW(hwnd, BFFM_SETSELECTIONW,
+                       TRUE /* true because lpData is a path string */,
+                       lpData);
+      }
+    }
   }
   return 0;
 }
@@ -355,7 +366,11 @@ nsFilePicker::MultiFilePickerHook(HWND hwnd,
         }
         // CDN_SELCHANGE is sent when the selection in the list box of the file
         // selection dialog changes
-        if (lpofn->hdr.code == CDN_SELCHANGE) {
+        // Darkside: on Windows 9x, unicows.dll gives the hook a temporary copy
+        // of the structure, with its own buffer and nMaxFile 0. Freeing that
+        // buffer broke the dialog (Enter did nothing). ShowXPFilePicker gives
+        // 9x a larger buffer instead.
+        if (lpofn->hdr.code == CDN_SELCHANGE && !(::GetVersion() & 0x80000000)) {
           HWND parentHWND = GetParent(hwnd);
 
           // Get the required size for the selected files buffer
@@ -803,6 +818,17 @@ nsFilePicker::ShowXPFilePicker(const nsString& aInitialDir)
       // the new Common File Dialogs for Vista and up.
       if (!IsVistaOrLater()) {
         ofn.lpfnHook = MultiFilePickerHook;
+        if (version & 0x80000000) {
+          // Windows 9x: the hook can't enlarge the buffer (see
+          // MultiFilePickerHook), so start with room for a few hundred names.
+          static const DWORD k9xMultiBufferSize = 32768;
+          wchar_t* bigBuffer = new wchar_t[k9xMultiBufferSize];
+          wcsncpy(bigBuffer, fileBuffer.get(), k9xMultiBufferSize);
+          bigBuffer[k9xMultiBufferSize - 1] = '\0';
+          fileBuffer.reset(bigBuffer);
+          ofn.lpstrFile = bigBuffer;
+          ofn.nMaxFile = k9xMultiBufferSize;
+        }
         fileBuffer.release();
         result = FilePickerWrapper(&ofn, PICKER_TYPE_OPEN);
         fileBuffer.reset(ofn.lpstrFile);
