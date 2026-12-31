@@ -81,16 +81,29 @@ lacks `_lock`, `_unlock` and `__lc_codepage`. Users install it with the Visual C
 `vcredist.exe`. Setup looks for the functions, not the version: NT 4 SP6a's 4.20 has
 them. Tried: 6.00.8397 on 95, 6.10.8924 on NT 3.51.
 
+### Windows 98 and Me
+
+| Area | Difference | Handled in |
+|---|---|---|
+| Printing | Printer drivers (`PSCRIPT.DRV` among them) print nothing for glyph indices, only characters. On a printer `ExtTextOutW` gets characters from the font's character table; a glyph without one (a ligature) prints as a space | `gdi32/fontlog.c`, `gdi32/cmap.c` |
+| Printing | No `GetFontUnicodeRanges` (2000 and later; NT 4 neither), which cairo needs to turn glyphs back into characters for a printer. Made from the font's character table | `gdi32/cmap.c` |
+| File dialogs | unicows.dll gives the hook of a multiple-file dialog a temporary copy of `OPENFILENAME` (own buffer, `nMaxFile` 0). Freeing that buffer broke the dialog: Enter did nothing. 9x skips that and gets a 32K buffer | `nsFilePicker.cpp` |
+| Folder dialog | 98 SE's ignores `BFFM_SETSELECTIONW`, so it didn't open in the given folder. 9x sends `BFFM_SETSELECTIONA` | `nsFilePicker.cpp` |
+| Painting | The compositor draws into a buffer that keeps the last frame; only the changed area is copied to the window, nothing when nothing changed | `WinCompositorWidget.cpp` |
+| Links for other programs | Before XP (2000 and NT 4 too) there is no `SHParseDisplayName`. A scheme registered as a URL protocol is handed to `ShellExecuteEx` with the URL escaped to ASCII | `nsMIMEInfoWin.cpp` |
+| Crash log | `C:\w9xcrash.txt` keeps the reports of every version run on the computer. Each report starts with the program's version and the link time and address of the main modules | `resolve_impl.h` |
+
 ### ClearType on 98 and Me (Revolutions Pack)
 
 Revolutions Pack turns on ClearType in GDI with Microsoft Reader's rasterizer
 (`ctras.dll`). GDI then draws glyphs wider than `GetGlyphOutline` and Uniscribe
 measure them (14 px Arial: m 13 instead of 11, W 15 instead of 13), so text placed by
 those widths runs together. Only character measurements (`GetTextExtentPoint32`,
-`GetCharABCWidths`) give the ClearType widths. With smoothing on and the type set to
-ClearType, `GetCharWidthI` and `GetTextExtentPointI` measure each glyph through its
+`GetCharABCWidths`) give the ClearType widths. With the smoothing type set to ClearType,
+`GetCharWidthI` and `GetTextExtentPointI` measure each glyph through its
 character (`w9xf_ct_widths` in `gdi32/cmap.c`); a glyph without one keeps its outline
-width. `SPI_GETFONTSMOOTHINGTYPE` gives 2 there but returns FALSE.
+width. Only the smoothing type counts: GDI goes on drawing ClearType with smoothing
+switched off. `SPI_GETFONTSMOOTHINGTYPE` gives 2 there but returns FALSE.
 
 ### Random numbers on NT 3.51
 
@@ -188,12 +201,11 @@ on NT 4 and older, `f3` on NT 3.x only.
 - 98 SE: two of four setup runs ended in a blue screen (`VXD ENABLE(04) + 000011C2`)
   after everything was installed. Both were started from a batch file that exported
   registry keys first. Cause unknown.
-- 98 SE and Me: a multiple-file dialog does nothing on Enter after two typed names. On
-  98 SE the folder dialog doesn't start in the given folder.
-- 9x: each frame copies the whole window to the screen (`WinCompositorWidget::EndRemoteDrawing`),
-  so even a blinking text cursor keeps the processor busy. 35.0.0 did it too.
-- `mailto:` and similar links for other programs can't work before Windows XP
-  (`nsMIMEInfoWin.cpp` needs `SHParseDisplayName`). Seen in the code, not tried.
-- Not tested: real hardware, printing, mail and chat with a server, 95 before OSR 2 (it
+- Printing on Me (Apple Color LaserWriter, PostScript to a file): images print, text
+  doesn't. A page of text comes out blank, and the PostScript has no drawing at all, so
+  Darkside sends nothing for the text; cairo's printer text path isn't reached either
+  (`GetFontUnicodeRanges` is never called). The GDI side works when called directly
+  (see the table above). Cause not found yet.
+- Not tested: real hardware, printing on a real printer, mail and chat with a server, 95 before OSR 2 (it
   also lacks `ole32.dll`), 95 on a processor with SSE, Quick Launch on NT 4, setting the
   default browser on NT 3.51.
